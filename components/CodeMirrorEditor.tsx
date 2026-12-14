@@ -663,6 +663,14 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
         tapStart = null;
       };
       const markEditing = () => view.dispatch({ effects: setEditingActive.of(true) });
+      // IME composition: checkAutocomplete is skipped while composing, and
+      // the final commit does not fire a doc/selection update after the
+      // composing flag clears, so candidates would stay unfiltered until
+      // the next keystroke. Re-check once composition ends.
+      const onCompositionEnd = () => {
+        setTimeout(() => checkAutocomplete(view), 0);
+      };
+      view.dom.addEventListener('compositionend', onCompositionEnd);
       view.dom.addEventListener('pointerdown', onPointerDown);
       view.dom.addEventListener('pointerup', onPointerUp);
       view.dom.addEventListener('keydown', markEditing);
@@ -670,6 +678,7 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
       return () => {
         vv?.removeEventListener('resize', updateKeyboardClass);
         window.removeEventListener('resize', updateKeyboardClass);
+        view.dom.removeEventListener('compositionend', onCompositionEnd);
         view.dom.removeEventListener('pointerdown', onPointerDown);
         view.dom.removeEventListener('pointerup', onPointerUp);
         view.dom.removeEventListener('keydown', markEditing);
