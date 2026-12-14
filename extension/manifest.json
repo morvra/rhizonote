@@ -1,0 +1,35 @@
+{
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Rhizonote Memo"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "commands": {
+    "_execute_action": {
+      "description": "Open Rhizonote Memo",
+      "suggested_key": {
+        "default": "Alt+Shift+M"
+      }
+    }
+  },
+  "description": "Append a HH:mm memo to today's Rhizonote daily note or Home.md via Dropbox, without opening Rhizonote.",
+  "host_permissions": [
+    "https://api.dropboxapi.com/*",
+    "https://content.dropboxapi.com/*"
+  ],
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsj8xjlZhDrb000y4I63EQ/HclaDsAxsAtI4vNPuDr/y8HKOO49e/zSDmgUyIRcVmLsXqCKJwEPMZJFSKgl5SYyzPsUS+bgy1C6Pp4u/OHSgf97BN+BtrkIgMjO5cqMJ9tESiKS36ZMXhg4EjtZ4jIv3pE8oBWAFJB662qDT6uOsKEXIY14qtgkLbOLQH5P3V0PDTvbHlJ4owkR7gMrvFqd4R6jjl4NtY0LKPWCptOi6Lh9KyS+vQ3XEbRcF09JC8IFihlnkUzuX+5mEhVosryZAwG25ak+B0iX3zC8QKEJbjtOx8uUfRWNBT3jflYCjhOq+f45eSv9bBogSkybE1wwIDAQAB",
+  "manifest_version": 3,
+  "name": "Rhizonote Memo",
+  "options_page": "options.html",
+  "permissions": [
+    "identity",
+    "storage",
+    "contextMenus",
+    "activeTab",
+    "scripting"
+  ],
+  "version": "0.1.0"
+}

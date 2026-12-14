@@ -1,0 +1,43 @@
+// Pure helpers for appending a memo line to a Rhizonote note file.
+// Kept dependency-free so they can be unit-tested with plain Node.
+
+export const pad2 = (n) => String(n).padStart(2, '0');
+
+export const formatDateTitle = (date) =>
+  `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+
+export const memoLine = (text, date = new Date()) =>
+  `${pad2(date.getHours())}:${pad2(date.getMinutes())} ${text.trim()}`;
+
+const randomId = () => Math.random().toString(36).slice(2, 11);
+
+/** Frontmatter in exactly the shape Rhizonote itself writes. */
+export const buildNoteFile = (title, body, now = Date.now()) =>
+  `---\nid: ${randomId()}\ntitle: ${title}\ncreated: ${now}\nupdated: ${now}\nisBookmarked: false\nisPublished: false\n---\n\n${body}`;
+
+/**
+ * Append a line to an existing note file's content, bumping the
+ * frontmatter `updated` timestamp when present.
+ */
+export const appendLineToNoteFile = (content, line, now = Date.now()) => {
+  let next = content.replace(/^updated: \d+$/m, `updated: ${now}`);
+  if (next !== '' && !next.endsWith('\n')) next += '\n';
+  return `${next}${line}\n`;
+};
+
+/** Expand the daily-note template placeholders. */
+export const expandDailyTemplate = (template, date = new Date()) => {
+  const shift = (days) => {
+    const d = new Date(date);
+    d.setDate(d.getDate() + days);
+    return d;
+  };
+  return template
+    .replaceAll('{{title}}', formatDateTitle(date))
+    .replaceAll('{{yesterday}}', formatDateTitle(shift(-1)))
+    .replaceAll('{{tomorrow}}', formatDateTitle(shift(1)))
+    .replaceAll('{{today-short}}', `${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`);
+};
+
+export const DEFAULT_DAILY_TEMPLATE =
+  '<< [[{{yesterday}}]] | [[{{today-short}}]] | [[{{tomorrow}}]] >>\n\n';
