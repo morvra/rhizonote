@@ -296,7 +296,7 @@ const NoteCard: React.FC<NoteCardProps> = ({ note, onLinkClick, direction = null
     return (
         <div
             className={`
-                relative bg-white dark:bg-slate-900 border rounded-lg p-2.5 shadow-sm hover:shadow-md transition-shadow cursor-pointer flex flex-col min-h-20
+                relative bg-white dark:bg-slate-900 border rounded-lg p-2.5 shadow-sm hover:shadow-md transition-shadow cursor-pointer flex flex-col h-[100px] overflow-hidden
                 ${note.isGhost
                     ? 'border-dashed border-slate-300 dark:border-slate-700 opacity-90'
                     : 'border-gray-200 dark:border-slate-800'}
@@ -890,13 +890,13 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
         if (!query.includes('\n') && !query.includes('`')) {
             setPopupQuery(query);
             setShowPopup(true);
-            const coords = measureSelection(lastOpen, lastOpen + 2);
+            const coords = measureSelection(currentCursor, currentCursor);
             if (coords && containerRef.current) {
                  const containerRect = containerRef.current.getBoundingClientRect();
                  const lineHeight = 24; 
                  const topPos = containerRect.top + coords.top + lineHeight; 
                  const left = containerRect.left + coords.left;
-                 const POPUP_EST_HEIGHT = 180; 
+                 const POPUP_EST_HEIGHT = 240; 
                  const viewportHeight = window.innerHeight;
                  if (topPos + POPUP_EST_HEIGHT > viewportHeight) {
                     const bottom = viewportHeight - (containerRect.top + coords.top) - 4;

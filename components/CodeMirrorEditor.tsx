@@ -363,11 +363,14 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
       if (lastOpen !== -1 && lastOpen > lastClose) {
         const query = textBefore.slice(lastOpen + 2);
         if (!query.includes('\n') && !query.includes('`')) {
-          const coords = view.coordsAtPos(lastOpen);
+          const coords = view.coordsAtPos(cursor);
           if (coords) {
             const left = Math.max(8, Math.min(coords.left, window.innerWidth - 272));
             const top = coords.bottom + 4;
-            if (top + 180 > window.innerHeight) {
+            const visibleBottom = window.visualViewport
+              ? window.visualViewport.offsetTop + window.visualViewport.height
+              : window.innerHeight;
+            if (top + 240 > visibleBottom) {
               setPopup({
                 query,
                 openFrom: lastOpen,

@@ -69,7 +69,7 @@ const WikiLinkPopup: React.FC<WikiLinkPopupProps> = ({ query, notes, onSelect, p
             className={`px-3 py-2 text-sm cursor-pointer flex items-center gap-2 ${
               index === selectedIndex ? 'bg-indigo-600 text-white' : 'text-slate-700 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-700'
             }`}
-            onClick={() => onSelect(note.title)}
+            onPointerDown={(e) => { e.preventDefault(); onSelect(note.title); }}
           >
             <span className={`w-2 h-2 rounded-full ${note.isGhost ? 'border border-slate-400 dark:border-slate-500' : 'bg-slate-400 dark:bg-slate-500'} opacity-50`}></span>
             <span className={note.isGhost ? 'italic opacity-70' : ''}>
