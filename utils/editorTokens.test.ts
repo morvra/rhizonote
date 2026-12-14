@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+import { headingLevel, imageOnlyLine, isCodeFence, tokenizeLine } from './editorTokens';
+
+describe('tokenizeLine', () => {
+  it('finds wiki links, images, links and bare URLs', () => {
+    const tokens = tokenizeLine(
+      'see [[Note]] ![alt](https://example.com/a.png) [label](https://example.com) https://example.org/x',
+    );
+    expect(tokens.map((t) => t.type)).toEqual(['wiki', 'image', 'link', 'url']);
+    expect(tokens[0].title).toBe('Note');
+    expect(tokens[1].url).toBe('https://example.com/a.png');
+    expect(tokens[1].alt).toBe('alt');
+  });
+
+  it('finds emphasis and code spans, and does not tokenize inside code', () => {
+    const tokens = tokenizeLine('**bold** *italic* ~~gone~~ `[[not a link]]`');
+    expect(tokens.map((t) => t.type)).toEqual(['bold', 'italic', 'strike', 'code']);
+  });
+
+  it('reports the task checkbox range and state', () => {
+    const [task] = tokenizeLine('  - [x] done [[Note]]');
+    expect(task.type).toBe('task');
+    expect(task.checked).toBe(true);
+    expect('  - [x] done [[Note]]'.slice(task.from, task.to)).toBe('[x]');
+  });
+
+  it('returns nothing for plain text', () => {
+    expect(tokenizeLine('just some words')).toEqual([]);
+  });
+});
+
+describe('headingLevel / isCodeFence / imageOnlyLine', () => {
+  it('detects heading levels', () => {
+    expect(headingLevel('# Title')).toBe(1);
+    expect(headingLevel('### Sub')).toBe(3);
+    expect(headingLevel('#nospace')).toBe(0);
+    expect(headingLevel('plain')).toBe(0);
+  });
+
+  it('detects code fences', () => {
+    expect(isCodeFence('```ts')).toBe(true);
+    expect(isCodeFence('  ```')).toBe(true);
+    expect(isCodeFence('`code`')).toBe(false);
+  });
+
+  it('detects image-only lines', () => {
+    expect(imageOnlyLine('![a](https://example.com/a.png)')?.url).toBe(
+      'https://example.com/a.png',
+    );
+    expect(imageOnlyLine('text ![a](https://example.com/a.png)')).toBeNull();
+    expect(imageOnlyLine('no image')).toBeNull();
+  });
+});

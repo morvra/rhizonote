@@ -12,6 +12,10 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.3",
     "dexie": "^4.0.4",
     "dexie-react-hooks": "^1.1.7",
     "dropbox": "^10.34.0",

@@ -1,0 +1,724 @@
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
+import { EditorState, Prec, StateEffect, StateField, Transaction } from '@codemirror/state';
+import {
+  Decoration,
+  DecorationSet,
+  EditorView,
+  keymap,
+  placeholder,
+  ViewPlugin,
+  ViewUpdate,
+  WidgetType,
+  drawSelection,
+  highlightActiveLine,
+} from '@codemirror/view';
+import {
+  defaultKeymap,
+  history,
+  historyKeymap,
+  indentLess,
+  indentMore,
+  moveLineDown,
+  moveLineUp,
+} from '@codemirror/commands';
+import { indentUnit } from '@codemirror/language';
+import { Note } from '../types';
+import WikiLinkPopup from './WikiLinkPopup';
+import { headingLevel, imageOnlyLine, isCodeFence, tokenizeLine } from '../utils/editorTokens';
+
+export interface SelectionMenuInfo {
+  text: string;
+  start: number;
+  end: number;
+  /** Viewport coordinates of the selection start (top-center). */
+  clientTop: number;
+  clientLeft: number;
+}
+
+export interface CodeMirrorEditorHandle {
+  focus: (position?: 'start' | 'end') => void;
+  insertText: (text: string) => void;
+  replaceRange: (start: number, end: number, text: string, cursor?: number) => void;
+}
+
+interface CodeMirrorEditorProps {
+  value: string;
+  onChange: (value: string, cursor: number) => void;
+  onBlur: () => void;
+  onLinkClick: (title: string) => void;
+  /** Create a note from selected text; return its title, or null to abort. */
+  onExtractNote?: (text: string) => string | null;
+  onSelectionMenu: (info: SelectionMenuInfo | null) => void;
+  existingTitles: Set<string>;
+  currentNoteId?: string;
+  linkCandidates: Note[];
+  fontSize: number;
+  searchQuery: string;
+  highlightedLine?: { lineIndex: number } | null;
+  focusSignal?: { seq: number; position: 'start' | 'end' } | null;
+  isActive: boolean;
+}
+
+const forceDecorations = StateEffect.define<null>();
+const setFlashLine = StateEffect.define<number | null>();
+
+const flashLineField = StateField.define<number | null>({
+  create: () => null,
+  update(value, tr) {
+    for (const effect of tr.effects) {
+      if (effect.is(setFlashLine)) return effect.value;
+    }
+    return value;
+  },
+});
+
+class ImageWidget extends WidgetType {
+  constructor(
+    readonly url: string,
+    readonly alt: string,
+    readonly block: boolean,
+  ) {
+    super();
+  }
+  eq(other: ImageWidget) {
+    return other.url === this.url && other.alt === this.alt && other.block === this.block;
+  }
+  get estimatedHeight() {
+    return this.block ? 240 : -1;
+  }
+  toDOM(view: EditorView) {
+    const wrap = document.createElement('span');
+    wrap.className = this.block ? 'cm-image-widget cm-image-block' : 'cm-image-widget';
+    const img = document.createElement('img');
+    img.src = this.url;
+    img.alt = this.alt;
+    img.title = this.alt;
+    img.loading = 'lazy';
+    img.onload = () => view.requestMeasure();
+    img.onerror = () => {
+      wrap.classList.add('cm-image-error');
+      wrap.textContent = this.alt ? `🖼 ${this.alt}` : '🖼 (image failed to load)';
+      view.requestMeasure();
+    };
+    wrap.appendChild(img);
+    wrap.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      const pos = view.posAtDOM(wrap);
+      view.dispatch({ selection: { anchor: pos }, scrollIntoView: false });
+      view.focus();
+    });
+    return wrap;
+  }
+  ignoreEvent() {
+    return false;
+  }
+}
+
+class TaskWidget extends WidgetType {
+  constructor(readonly checked: boolean) {
+    super();
+  }
+  eq(other: TaskWidget) {
+    return other.checked === this.checked;
+  }
+  toDOM(view: EditorView) {
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.checked = this.checked;
+    box.className = 'cm-task-checkbox';
+    box.addEventListener('mousedown', (e) => e.preventDefault());
+    box.addEventListener('click', (e) => {
+      e.preventDefault();
+      const pos = view.posAtDOM(box);
+      // pos points at the "[" of "[ ]" / "[x]"; toggle the middle character.
+      const current = view.state.doc.sliceString(pos + 1, pos + 2);
+      view.dispatch({
+        changes: { from: pos + 1, to: pos + 2, insert: current.toLowerCase() === 'x' ? ' ' : 'x' },
+      });
+    });
+    return box;
+  }
+  ignoreEvent() {
+    return false;
+  }
+}
+
+interface DecorationContext {
+  existingTitles: Set<string>;
+  searchQuery: string;
+}
+
+function buildDecorations(view: EditorView, ctx: DecorationContext): DecorationSet {
+  const ranges: { from: number; to: number; value: Decoration }[] = [];
+  const builder = {
+    add(from: number, to: number, value: Decoration) {
+      ranges.push({ from, to, value });
+    },
+  };
+  const { state } = view;
+  const selection = state.selection.main;
+  const flashLine = state.field(flashLineField, false);
+
+  // Fence state must be known at the first visible line, so scan from the top.
+  let inCodeBlock = false;
+  const firstVisible = view.visibleRanges.length
+    ? state.doc.lineAt(view.visibleRanges[0].from).number
+    : 1;
+  for (let n = 1; n < firstVisible; n++) {
+    if (isCodeFence(state.doc.line(n).text)) inCodeBlock = !inCodeBlock;
+  }
+
+  const add = (from: number, to: number, deco: Decoration) => {
+    if (to > from) builder.add(from, to, deco);
+  };
+
+  for (const range of view.visibleRanges) {
+    let pos = range.from;
+    while (pos <= range.to) {
+      const line = state.doc.lineAt(pos);
+      const text = line.text;
+      const cursorOnLine = selection.from <= line.to && selection.to >= line.from;
+
+      if (flashLine !== null && flashLine !== undefined && line.number - 1 === flashLine) {
+        builder.add(line.from, line.from, Decoration.line({ class: 'cm-flash-line' }));
+      }
+
+      if (isCodeFence(text)) {
+        builder.add(line.from, line.from, Decoration.line({ class: 'cm-codeblock-line' }));
+        inCodeBlock = !inCodeBlock;
+        pos = line.to + 1;
+        continue;
+      }
+      if (inCodeBlock) {
+        builder.add(line.from, line.from, Decoration.line({ class: 'cm-codeblock-line' }));
+        pos = line.to + 1;
+        continue;
+      }
+
+      const level = headingLevel(text);
+      if (level > 0) {
+        builder.add(line.from, line.from, Decoration.line({ class: `cm-heading cm-heading-${level}` }));
+      }
+      if (/^\s*>/.test(text)) {
+        builder.add(line.from, line.from, Decoration.line({ class: 'cm-quote-line' }));
+      }
+      if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(text)) {
+        builder.add(line.from, line.from, Decoration.line({ class: 'cm-hr-line' }));
+      }
+
+      const imageOnly = imageOnlyLine(text);
+      for (const token of tokenizeLine(text)) {
+        const from = line.from + token.from;
+        const to = line.from + token.to;
+        switch (token.type) {
+          case 'image':
+            if (!cursorOnLine && token.url) {
+              builder.add(
+                from,
+                to,
+                Decoration.replace({
+                  widget: new ImageWidget(token.url, token.alt || '', imageOnly !== null),
+                }),
+              );
+            } else {
+              add(from, to, Decoration.mark({ class: 'cm-image-source' }));
+            }
+            break;
+          case 'wiki': {
+            const exists = token.title !== undefined && ctx.existingTitles.has(token.title);
+            add(
+              from,
+              to,
+              Decoration.mark({
+                class: exists ? 'cm-wiki-link' : 'cm-wiki-link cm-wiki-ghost',
+                attributes: { 'data-link-title': token.title || '' },
+              }),
+            );
+            break;
+          }
+          case 'link':
+          case 'url':
+            add(
+              from,
+              to,
+              Decoration.mark({
+                class: 'cm-md-link',
+                attributes: { 'data-url': token.url || '' },
+              }),
+            );
+            break;
+          case 'task':
+            builder.add(
+              from,
+              to,
+              Decoration.replace({ widget: new TaskWidget(!!token.checked) }),
+            );
+            if (token.checked) {
+              builder.add(line.from, line.from, Decoration.line({ class: 'cm-task-done' }));
+            }
+            break;
+          case 'code':
+            add(from, to, Decoration.mark({ class: 'cm-inline-code' }));
+            break;
+          case 'bold':
+            add(from, to, Decoration.mark({ class: 'cm-bold' }));
+            break;
+          case 'italic':
+            add(from, to, Decoration.mark({ class: 'cm-italic' }));
+            break;
+          case 'strike':
+            add(from, to, Decoration.mark({ class: 'cm-strike' }));
+            break;
+        }
+      }
+      pos = line.to + 1;
+    }
+  }
+
+  if (ctx.searchQuery) {
+    const docText = state.doc.toString().toLowerCase();
+    const query = ctx.searchQuery.toLowerCase();
+    let index = docText.indexOf(query);
+    while (index !== -1) {
+      builder.add(index, index + query.length, Decoration.mark({ class: 'cm-search-match' }));
+      index = docText.indexOf(query, index + query.length);
+    }
+  }
+
+  return Decoration.set(ranges, true);
+}
+
+const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProps>(
+  (props, ref) => {
+    const rootRef = useRef<HTMLDivElement>(null);
+    const viewRef = useRef<EditorView | null>(null);
+    const propsRef = useRef(props);
+    propsRef.current = props;
+    const lastEmittedRef = useRef(props.value);
+
+    const [popup, setPopup] = useState<{
+      query: string;
+      pos: { top?: number; bottom?: number; left: number };
+      openFrom: number;
+    } | null>(null);
+    const popupRef = useRef(popup);
+    popupRef.current = popup;
+
+    const popupHasCandidates = () => {
+      const current = popupRef.current;
+      if (!current) return false;
+      const query = current.query.toLowerCase();
+      return propsRef.current.linkCandidates.some(
+        (n) =>
+          n.id !== propsRef.current.currentNoteId &&
+          n.title.toLowerCase().includes(query),
+      );
+    };
+
+    const checkAutocomplete = (view: EditorView) => {
+      if (view.composing) return;
+      const cursor = view.state.selection.main.head;
+      const textBefore = view.state.doc.sliceString(0, cursor);
+      const lastOpen = textBefore.lastIndexOf('[[');
+      const lastClose = textBefore.lastIndexOf(']]');
+      if (lastOpen !== -1 && lastOpen > lastClose) {
+        const query = textBefore.slice(lastOpen + 2);
+        if (!query.includes('\n') && !query.includes('`')) {
+          const coords = view.coordsAtPos(lastOpen);
+          if (coords) {
+            const left = Math.max(8, Math.min(coords.left, window.innerWidth - 272));
+            const top = coords.bottom + 4;
+            if (top + 180 > window.innerHeight) {
+              setPopup({
+                query,
+                openFrom: lastOpen,
+                pos: { bottom: window.innerHeight - coords.top + 4, left },
+              });
+            } else {
+              setPopup({ query, openFrom: lastOpen, pos: { top, left } });
+            }
+            return;
+          }
+        }
+      }
+      setPopup(null);
+    };
+
+    const reportSelectionMenu = (view: EditorView) => {
+      const { from, to } = view.state.selection.main;
+      if (from === to) {
+        propsRef.current.onSelectionMenu(null);
+        return;
+      }
+      const coords = view.coordsAtPos(from);
+      if (!coords) return;
+      propsRef.current.onSelectionMenu({
+        text: view.state.doc.sliceString(from, to),
+        start: from,
+        end: to,
+        clientTop: coords.top,
+        clientLeft: (coords.left + coords.right) / 2,
+      });
+    };
+
+    const wrapSelection = (view: EditorView, prefix: string, suffix: string) => {
+      const { from, to } = view.state.selection.main;
+      if (from === to) return true;
+      const text = view.state.doc.sliceString(from, to);
+      view.dispatch({
+        changes: { from, to, insert: prefix + text + suffix },
+        selection: { anchor: from, head: to + prefix.length + suffix.length },
+      });
+      return true;
+    };
+
+    useEffect(() => {
+      if (!rootRef.current) return;
+
+      const decorationPlugin = ViewPlugin.fromClass(
+        class {
+          decorations: DecorationSet;
+          constructor(view: EditorView) {
+            this.decorations = buildDecorations(view, {
+              existingTitles: propsRef.current.existingTitles,
+              searchQuery: propsRef.current.searchQuery,
+            });
+          }
+          update(update: ViewUpdate) {
+            const forced = update.transactions.some((tr) =>
+              tr.effects.some((e) => e.is(forceDecorations) || e.is(setFlashLine)),
+            );
+            if (update.docChanged || update.viewportChanged || update.selectionSet || forced) {
+              this.decorations = buildDecorations(update.view, {
+                existingTitles: propsRef.current.existingTitles,
+                searchQuery: propsRef.current.searchQuery,
+              });
+            }
+          }
+        },
+        { decorations: (plugin) => plugin.decorations },
+      );
+
+      const enterListContinuation = (view: EditorView): boolean => {
+        const { state } = view;
+        const cursor = state.selection.main.head;
+        if (state.selection.main.from !== state.selection.main.to) return false;
+        const line = state.doc.lineAt(cursor);
+        const listMatch = line.text.match(/^(\s*)([-*]|\d+\.)\s/);
+        if (!listMatch) return false;
+        const taskMatch = line.text.match(/^(\s*)([-*]|\d+\.)\s+\[([ x])\]\s/);
+        const fullPrefix = taskMatch ? taskMatch[0] : listMatch[0];
+        if (line.text.trim() === fullPrefix.trim()) {
+          view.dispatch({
+            changes: { from: line.from, to: cursor, insert: '' },
+            selection: { anchor: line.from },
+          });
+          return true;
+        }
+        let nextPrefix = listMatch[0];
+        const numMatch = listMatch[0].match(/^(\s*)(\d+)\.\s/);
+        if (numMatch) nextPrefix = `${numMatch[1]}${parseInt(numMatch[2], 10) + 1}. `;
+        if (taskMatch) nextPrefix = nextPrefix.trimEnd() + ' [ ] ';
+        view.dispatch({
+          changes: { from: cursor, insert: '\n' + nextPrefix },
+          selection: { anchor: cursor + 1 + nextPrefix.length },
+          scrollIntoView: true,
+        });
+        return true;
+      };
+
+      const toggleTaskLine = (view: EditorView): boolean => {
+        const { state } = view;
+        const cursor = state.selection.main.head;
+        const line = state.doc.lineAt(cursor);
+        const taskMatch = line.text.match(/^(\s*)-\s\[([ x])\]\s(.*)$/);
+        let newLine: string;
+        let newPos = cursor;
+        if (taskMatch) {
+          const [, indent, mark, content] = taskMatch;
+          if (mark !== 'x') {
+            newLine = `${indent}- [x] ${content}`;
+          } else {
+            newLine = `${indent}${content}`;
+            if (cursor >= line.from + indent.length + 6) newPos = cursor - 6;
+            else if (cursor > line.from + indent.length) newPos = line.from + indent.length;
+          }
+        } else {
+          const listMatch = line.text.match(/^(\s*)-\s(.*)$/);
+          if (listMatch) {
+            newLine = `${listMatch[1]}- [ ] ${listMatch[2]}`;
+            if (cursor >= line.from + listMatch[1].length + 2) newPos = cursor + 4;
+          } else {
+            const indentMatch = line.text.match(/^(\s*)(.*)$/)!;
+            newLine = `${indentMatch[1]}- [ ] ${indentMatch[2]}`;
+            if (cursor >= line.from + indentMatch[1].length) newPos = cursor + 6;
+          }
+        }
+        view.dispatch({
+          changes: { from: line.from, to: line.to, insert: newLine },
+          selection: { anchor: newPos },
+        });
+        return true;
+      };
+
+      const extractSelection = (view: EditorView): boolean => {
+        const { from, to } = view.state.selection.main;
+        if (from === to || !propsRef.current.onExtractNote) return true;
+        const text = view.state.doc.sliceString(from, to);
+        const title = propsRef.current.onExtractNote(text);
+        if (title) {
+          view.dispatch({
+            changes: { from, to, insert: `[[${title}]]` },
+            selection: { anchor: from + title.length + 4 },
+          });
+          propsRef.current.onSelectionMenu(null);
+        }
+        return true;
+      };
+
+      const state = EditorState.create({
+        doc: propsRef.current.value,
+        extensions: [
+          history(),
+          drawSelection(),
+          highlightActiveLine(),
+          EditorView.lineWrapping,
+          indentUnit.of('  '),
+          placeholder('Start typing...'),
+          flashLineField,
+          decorationPlugin,
+          Prec.highest(
+            keymap.of([
+              {
+                key: 'ArrowDown',
+                run: () => popupRef.current !== null && popupHasCandidates(),
+              },
+              {
+                key: 'ArrowUp',
+                run: () => popupRef.current !== null && popupHasCandidates(),
+              },
+              {
+                key: 'Enter',
+                run: () => popupRef.current !== null && popupHasCandidates(),
+              },
+              {
+                key: 'Tab',
+                run: () => popupRef.current !== null && popupHasCandidates(),
+              },
+              {
+                key: 'Escape',
+                run: () => {
+                  if (popupRef.current) {
+                    setPopup(null);
+                    return true;
+                  }
+                  return false;
+                },
+              },
+            ]),
+          ),
+          keymap.of([
+            { key: 'Mod-b', run: (view) => wrapSelection(view, '**', '**') },
+            { key: 'Mod-i', run: (view) => wrapSelection(view, '*', '*') },
+            { key: 'Mod-[', run: (view) => wrapSelection(view, '[[', ']]') },
+            { key: 'Mod-Shift-e', run: extractSelection },
+            { key: 'Mod-Shift-c', run: toggleTaskLine },
+            { key: 'Mod-ArrowUp', run: moveLineUp },
+            { key: 'Mod-ArrowDown', run: moveLineDown },
+            { key: 'Tab', run: indentMore, shift: indentLess },
+            { key: 'Enter', run: enterListContinuation },
+            ...defaultKeymap,
+            ...historyKeymap,
+          ]),
+          EditorView.domEventHandlers({
+            mousedown: (event) => {
+              const target = event.target as HTMLElement;
+              const wiki = target.closest('[data-link-title]');
+              if (wiki) {
+                event.preventDefault();
+                propsRef.current.onLinkClick(wiki.getAttribute('data-link-title') || '');
+                return true;
+              }
+              const link = target.closest('[data-url]');
+              if (link) {
+                event.preventDefault();
+                window.open(link.getAttribute('data-url') || '', '_blank');
+                return true;
+              }
+              return false;
+            },
+            blur: () => {
+              propsRef.current.onBlur();
+              propsRef.current.onSelectionMenu(null);
+              setPopup(null);
+              return false;
+            },
+          }),
+          EditorView.updateListener.of((update) => {
+            const isExternal = update.transactions.some(
+              (tr) => tr.annotation(Transaction.userEvent) === 'external',
+            );
+            if (update.docChanged && !isExternal) {
+              const value = update.state.doc.toString();
+              lastEmittedRef.current = value;
+              propsRef.current.onChange(value, update.state.selection.main.head);
+            }
+            if (update.docChanged || update.selectionSet) {
+              checkAutocomplete(update.view);
+              reportSelectionMenu(update.view);
+            }
+          }),
+        ],
+      });
+
+      const view = new EditorView({ state, parent: rootRef.current });
+      viewRef.current = view;
+      return () => {
+        view.destroy();
+        viewRef.current = null;
+      };
+      // The view is created once per mount; Editor remounts per note.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    // External value changes (sync from another pane/device).
+    useEffect(() => {
+      const view = viewRef.current;
+      if (!view) return;
+      const current = view.state.doc.toString();
+      if (props.value !== current && props.value !== lastEmittedRef.current) {
+        const { anchor, head } = view.state.selection.main;
+        const clamp = (pos: number) => Math.min(pos, props.value.length);
+        view.dispatch({
+          changes: { from: 0, to: current.length, insert: props.value },
+          selection: { anchor: clamp(anchor), head: clamp(head) },
+          annotations: Transaction.userEvent.of('external'),
+        });
+        lastEmittedRef.current = props.value;
+      }
+    }, [props.value]);
+
+    // Redraw decorations when titles or the search query change.
+    useEffect(() => {
+      viewRef.current?.dispatch({ effects: forceDecorations.of(null) });
+    }, [props.existingTitles, props.searchQuery]);
+
+    // Scroll to the first search match.
+    useEffect(() => {
+      const view = viewRef.current;
+      if (!view || !props.searchQuery) return;
+      const index = view.state.doc
+        .toString()
+        .toLowerCase()
+        .indexOf(props.searchQuery.toLowerCase());
+      if (index !== -1) {
+        view.dispatch({ effects: EditorView.scrollIntoView(index, { y: 'center' }) });
+      }
+    }, [props.searchQuery]);
+
+    // Highlighted line (from related-notes / search navigation).
+    useEffect(() => {
+      const view = viewRef.current;
+      if (!view || !props.highlightedLine) return;
+      const lineIndex = props.highlightedLine.lineIndex;
+      if (lineIndex < 0 || lineIndex >= view.state.doc.lines) return;
+      const line = view.state.doc.line(lineIndex + 1);
+      const timer = setTimeout(() => {
+        view.dispatch({
+          selection: { anchor: line.from },
+          effects: [
+            EditorView.scrollIntoView(line.from, { y: 'center' }),
+            setFlashLine.of(lineIndex),
+          ],
+        });
+        view.focus();
+        setTimeout(() => view.dispatch({ effects: setFlashLine.of(null) }), 1600);
+      }, 100);
+      return () => clearTimeout(timer);
+    }, [props.highlightedLine]);
+
+    // Explicit focus requests (new note / ghost / daily note).
+    useEffect(() => {
+      const view = viewRef.current;
+      if (!view || !props.focusSignal || !props.isActive) return;
+      const timer = setTimeout(() => {
+        const pos =
+          props.focusSignal!.position === 'end' ? view.state.doc.length : 0;
+        view.dispatch({ selection: { anchor: pos }, scrollIntoView: true });
+        view.focus();
+      }, 50);
+      return () => clearTimeout(timer);
+    }, [props.focusSignal, props.isActive]);
+
+    useImperativeHandle(ref, () => ({
+      focus: (position) => {
+        const view = viewRef.current;
+        if (!view) return;
+        if (position) {
+          view.dispatch({
+            selection: { anchor: position === 'end' ? view.state.doc.length : 0 },
+          });
+        }
+        view.focus();
+      },
+      insertText: (text) => {
+        const view = viewRef.current;
+        if (!view) return;
+        const { from, to } = view.state.selection.main;
+        view.dispatch({
+          changes: { from, to, insert: text },
+          selection: { anchor: from + text.length },
+          scrollIntoView: true,
+        });
+        view.focus();
+      },
+      replaceRange: (start, end, text, cursor) => {
+        const view = viewRef.current;
+        if (!view) return;
+        view.dispatch({
+          changes: { from: start, to: end, insert: text },
+          selection: { anchor: cursor ?? start + text.length },
+          scrollIntoView: true,
+        });
+        view.focus();
+      },
+    }));
+
+    const handlePopupSelect = (title: string) => {
+      const view = viewRef.current;
+      const current = popupRef.current;
+      if (!view || !current) return;
+      const cursor = view.state.selection.main.head;
+      view.dispatch({
+        changes: { from: current.openFrom, to: cursor, insert: `[[${title}]]` },
+        selection: { anchor: current.openFrom + title.length + 4 },
+      });
+      setPopup(null);
+      view.focus();
+    };
+
+    return (
+      <div className="relative w-full" style={{ fontSize: `${props.fontSize}px` }}>
+        <div ref={rootRef} />
+        {popup && (
+          <WikiLinkPopup
+            query={popup.query}
+            notes={props.linkCandidates}
+            onSelect={handlePopupSelect}
+            position={popup.pos}
+            onClose={() => setPopup(null)}
+            currentNoteId={props.currentNoteId}
+          />
+        )}
+      </div>
+    );
+  },
+);
+
+export default CodeMirrorEditor;

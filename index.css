@@ -20,3 +20,171 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #64748b;
 }
+
+/* --- CodeMirror editor (components/CodeMirrorEditor.tsx) --- */
+.cm-editor {
+  height: auto;
+  background: transparent;
+  color: #1e293b; /* slate-800 */
+}
+.dark .cm-editor {
+  color: #cbd5e1; /* slate-300 */
+}
+.cm-editor.cm-focused {
+  outline: none;
+}
+.cm-editor .cm-scroller {
+  overflow: visible;
+  font-family: inherit;
+  line-height: 1.6;
+}
+.cm-editor .cm-content {
+  padding: 16px 24px 48px;
+  min-height: 200px;
+  caret-color: #4f46e5; /* indigo-600 */
+}
+.dark .cm-editor .cm-content {
+  caret-color: #e2e8f0; /* slate-200 */
+}
+.cm-editor .cm-line {
+  padding: 0;
+}
+.cm-editor .cm-placeholder {
+  color: #94a3b8; /* slate-400 */
+}
+.cm-editor .cm-activeLine {
+  background: rgba(99, 102, 241, 0.05);
+}
+.dark .cm-editor .cm-activeLine {
+  background: rgba(99, 102, 241, 0.1);
+}
+.cm-editor .cm-selectionBackground,
+.cm-editor.cm-focused .cm-selectionBackground {
+  background: rgba(99, 102, 241, 0.25);
+}
+.cm-editor .cm-cursor {
+  border-left-color: #4f46e5;
+}
+.dark .cm-editor .cm-cursor {
+  border-left-color: #e2e8f0;
+}
+.cm-editor .cm-heading {
+  font-weight: 700;
+  color: #0f172a; /* slate-900 */
+}
+.dark .cm-editor .cm-heading {
+  color: #f8fafc; /* slate-50 */
+}
+.cm-editor .cm-heading-1 { font-size: 1.6em; }
+.cm-editor .cm-heading-2 { font-size: 1.4em; }
+.cm-editor .cm-heading-3 { font-size: 1.25em; }
+.cm-editor .cm-heading-4,
+.cm-editor .cm-heading-5,
+.cm-editor .cm-heading-6 { font-size: 1.1em; }
+.cm-editor .cm-wiki-link {
+  color: #4f46e5; /* indigo-600 */
+  text-decoration: underline;
+  text-decoration-color: #6366f1;
+  cursor: pointer;
+}
+.dark .cm-editor .cm-wiki-link {
+  color: #818cf8; /* indigo-400 */
+}
+.cm-editor .cm-wiki-ghost {
+  color: #ef4444; /* red-500 */
+  opacity: 0.75;
+}
+.dark .cm-editor .cm-wiki-ghost {
+  color: #f87171; /* red-400 */
+}
+.cm-editor .cm-md-link {
+  color: #2563eb; /* blue-600 */
+  text-decoration: underline;
+  text-decoration-color: #3b82f6;
+  cursor: pointer;
+}
+.dark .cm-editor .cm-md-link {
+  color: #60a5fa; /* blue-400 */
+}
+.cm-editor .cm-image-source {
+  color: #d97706; /* amber-600 */
+}
+.dark .cm-editor .cm-image-source {
+  color: #f59e0b; /* amber-500 */
+}
+.cm-editor .cm-inline-code {
+  color: #d97706;
+  background: rgba(245, 158, 11, 0.12);
+  border-radius: 4px;
+  padding: 0 2px;
+}
+.dark .cm-editor .cm-inline-code {
+  color: #fde68a; /* amber-200 */
+}
+.cm-editor .cm-codeblock-line {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.9em;
+  background: rgba(100, 116, 139, 0.08);
+}
+.dark .cm-editor .cm-codeblock-line {
+  background: rgba(100, 116, 139, 0.16);
+}
+.cm-editor .cm-bold { font-weight: 700; }
+.cm-editor .cm-italic { font-style: italic; }
+.cm-editor .cm-strike { text-decoration: line-through; }
+.cm-editor .cm-quote-line {
+  color: #64748b; /* slate-500 */
+  font-style: italic;
+}
+.dark .cm-editor .cm-quote-line {
+  color: #94a3b8; /* slate-400 */
+}
+.cm-editor .cm-hr-line {
+  color: #94a3b8;
+}
+.cm-editor .cm-task-done {
+  color: #94a3b8; /* slate-400 */
+  text-decoration: line-through;
+}
+.dark .cm-editor .cm-task-done {
+  color: #64748b; /* slate-500 */
+}
+.cm-editor .cm-task-checkbox {
+  margin: 0 4px 0 0;
+  vertical-align: middle;
+  cursor: pointer;
+  accent-color: #4f46e5;
+}
+.cm-editor .cm-search-match {
+  background: rgba(250, 204, 21, 0.55); /* yellow-400 */
+  border-radius: 2px;
+}
+.dark .cm-editor .cm-search-match {
+  background: rgba(250, 204, 21, 0.35);
+}
+.cm-editor .cm-flash-line {
+  background: rgba(250, 204, 21, 0.35);
+  transition: background 0.4s;
+}
+.cm-editor .cm-image-widget img {
+  max-width: 100%;
+  max-height: 320px;
+  border-radius: 8px;
+  border: 1px solid #e5e7eb; /* gray-200 */
+  vertical-align: middle;
+  cursor: pointer;
+}
+.dark .cm-editor .cm-image-widget img {
+  border-color: #1e293b; /* slate-800 */
+}
+.cm-editor .cm-image-block {
+  display: block;
+  margin: 4px 0;
+}
+.cm-editor .cm-image-block img {
+  max-height: 480px;
+}
+.cm-editor .cm-image-error {
+  color: #94a3b8;
+  font-size: 0.85em;
+}

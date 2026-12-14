@@ -1,6 +1,8 @@
 import React, { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
 import { Note, Folder } from '../types';
 import WikiLinkPopup from './WikiLinkPopup';
+import type { CodeMirrorEditorHandle, SelectionMenuInfo } from './CodeMirrorEditor';
+const CodeMirrorEditor = React.lazy(() => import('./CodeMirrorEditor'));
 import { extractLinks, renderMarkdown } from '../utils/markdown';
 import { Edit3, Eye, RefreshCw, Bold, Italic, Strikethrough, Code, Link as LinkIcon, FilePlus, Link2, Info, AlertTriangle, Merge, Globe, Lock, MoreVertical, Folder as FolderIcon, FolderOpen, ChevronDown } from 'lucide-react';
 
@@ -43,6 +45,7 @@ interface EditorProps {
   mode: 'edit' | 'preview';
   onModeChange: (mode: 'edit' | 'preview') => void;
   focusRequest?: { noteId: string; target: 'title' | 'body'; position?: 'start' | 'end'; seq: number } | null;
+  editorEngine?: 'legacy' | 'codemirror';
 }
 
 // Helper to highlight search terms
@@ -295,7 +298,9 @@ const NoteCard: React.FC<NoteCardProps> = ({ note, onLinkClick }) => {
 };
 
 
-const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLinkClick, onRefactorLinks, onCreateNoteWithContent, onMergeNotes, fontSize, isActive = true, highlightedLine, searchQuery, showPublishFeature = false, mode, onModeChange, focusRequest }) => {
+const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLinkClick, onRefactorLinks, onCreateNoteWithContent, onMergeNotes, fontSize, isActive = true, highlightedLine, searchQuery, showPublishFeature = false, mode, onModeChange, focusRequest, editorEngine = 'codemirror' }) => {
+  const useCodeMirror = editorEngine === 'codemirror';
+  const cmRef = useRef<CodeMirrorEditorHandle>(null);
   // Mode lives in App (per pane) so it survives note switches, while this
   // component remounts per note (keyed in App) to avoid stale local state.
   const setMode = (next: 'edit' | 'preview' | ((prev: 'edit' | 'preview') => 'edit' | 'preview')) => {
@@ -499,6 +504,10 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
     if (!isActive) return;
 
     const handleInsertText = (e: CustomEvent<string>) => {
+        if (useCodeMirror) {
+            cmRef.current?.insertText(e.detail);
+            return;
+        }
         if (!textareaRef.current) return;
         const textToInsert = e.detail;
         
@@ -518,7 +527,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
 
     window.addEventListener('rhizonote-insert-text', handleInsertText as EventListener);
     return () => window.removeEventListener('rhizonote-insert-text', handleInsertText as EventListener);
-  }, [isActive, localContent]);
+  }, [isActive, localContent, useCodeMirror]);
 
   // Listen for toggle preview events from App.tsx (Command Palette or Shortcut)
   useEffect(() => {
@@ -729,15 +738,18 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
           textareaRef.current.setSelectionRange(0, 0);
           prevSelectionRef.current = 0;
           setCurrentLineIndex(-1);
-          if (isActive && mode === 'edit') setTimeout(() => textareaRef.current?.focus(), 10);
+          if (isActive && mode === 'edit' && !useCodeMirror) setTimeout(() => textareaRef.current?.focus(), 10);
       }
       if (backdropRef.current) backdropRef.current.scrollTop = 0;
       setShowPopup(false);
   }, [note.id]);
 
   useEffect(() => {
-    if (mode === 'edit' && textareaRef.current && isActive) textareaRef.current.focus();
-  }, [mode, isActive]);
+    if (mode === 'edit' && isActive) {
+        if (useCodeMirror) cmRef.current?.focus();
+        else textareaRef.current?.focus();
+    }
+  }, [mode, isActive, useCodeMirror]);
 
   // Explicit focus request from App (new note / ghost / daily note creation).
   // Runs after the generic focus effects above so it wins.
@@ -747,7 +759,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
         if (focusRequest.target === 'title') {
             titleRef.current?.focus();
             titleRef.current?.setSelectionRange(titleRef.current.value.length, titleRef.current.value.length);
-        } else if (textareaRef.current) {
+        } else if (!useCodeMirror && textareaRef.current) {
             textareaRef.current.focus();
             const pos = focusRequest.position === 'end' ? textareaRef.current.value.length : 0;
             textareaRef.current.setSelectionRange(pos, pos);
@@ -757,7 +769,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
   }, [focusRequest, note.id, isActive]);
 
   useEffect(() => {
-    if (highlightedLine && highlightedLine.noteId === note.id) {
+    if (!useCodeMirror && highlightedLine && highlightedLine.noteId === note.id) {
         const timer = setTimeout(() => {
             const targetLine = highlightedLine.lineIndex;
             setCurrentLineIndex(targetLine);
@@ -1053,6 +1065,11 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
         prefix = '[[';
         suffix = ']]';
     }
+    if (useCodeMirror) {
+        cmRef.current?.replaceRange(start, end, prefix + text + suffix, start + prefix.length + text.length + suffix.length);
+        setSelectionMenu(null);
+        return;
+    }
     const newValue = displayContent.substring(0, start) + prefix + text + suffix + displayContent.substring(end);
     updateContent(newValue);
     setSelectionMenu(null);
@@ -1071,6 +1088,11 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
     content += `\n\nfrom [[${note.title}]]`;
     if (!title) return;
     onCreateNoteWithContent(title, content);
+    if (useCodeMirror) {
+        cmRef.current?.replaceRange(start, end, `[[${title}]]`, start + title.length + 4);
+        setSelectionMenu(null);
+        return;
+    }
     const newValue = displayContent.substring(0, start) + `[[${title}]]` + displayContent.substring(end);
     updateContent(newValue);
     setSelectionMenu(null);
@@ -1403,6 +1425,55 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
     }
   };
 
+
+  // --- CodeMirror editor callbacks ---
+  const handleCodeMirrorChange = (value: string, cursor: number) => {
+    updateContent(value);
+    clearSearchHighlight();
+    setCursorIndex(cursor);
+  };
+
+  const handleCodeMirrorSelectionMenu = (info: SelectionMenuInfo | null) => {
+    if (!info || !containerRef.current) {
+      setSelectionMenu((prev) => (prev === null ? prev : null));
+      return;
+    }
+    const rect = containerRef.current.getBoundingClientRect();
+    const top = info.clientTop - rect.top;
+    setSelectionMenu({
+      top,
+      left: info.clientLeft - rect.left,
+      text: info.text,
+      start: info.start,
+      end: info.end,
+      showBelow: top < 50,
+    });
+  };
+
+  const handleCodeMirrorExtract = (text: string): string | null => {
+    if (!onCreateNoteWithContent) return null;
+    const lines = text.split('\n');
+    const title = lines[0].trim();
+    if (!title) return null;
+    let content = lines.length > 1 ? lines.slice(1).join('\n').trim() : '';
+    content += `\n\nfrom [[${note.title}]]`;
+    onCreateNoteWithContent(title, content);
+    return title;
+  };
+
+  const cmFocusSignal = useMemo(
+    () =>
+      focusRequest && focusRequest.noteId === note.id && focusRequest.target === 'body'
+        ? { seq: focusRequest.seq, position: focusRequest.position || 'start' as const }
+        : null,
+    [focusRequest, note.id],
+  );
+
+  const cmHighlightedLine =
+    highlightedLine && highlightedLine.noteId === note.id
+      ? { lineIndex: highlightedLine.lineIndex }
+      : null;
+
   const hasRelatedNotes = networkData.direct.length > 0 || Object.keys(networkData.hubs).length > 0;
 
   return (
@@ -1715,6 +1786,28 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
         <div className="flex flex-col min-h-full">
             {mode === 'edit' ? (
             <div className="relative w-full flex-1 min-h-[200px]" ref={containerRef}>
+                {useCodeMirror ? (
+                <React.Suspense fallback={<div className="px-6 pt-4 text-slate-400">Loading editor…</div>}>
+                <CodeMirrorEditor
+                    ref={cmRef}
+                    value={displayContent}
+                    onChange={handleCodeMirrorChange}
+                    onBlur={saveNow}
+                    onLinkClick={onLinkClick}
+                    onExtractNote={handleCodeMirrorExtract}
+                    onSelectionMenu={handleCodeMirrorSelectionMenu}
+                    existingTitles={existingTitles}
+                    currentNoteId={note.id}
+                    linkCandidates={linkCandidates}
+                    fontSize={fontSize}
+                    searchQuery={displaySearchQuery}
+                    highlightedLine={cmHighlightedLine}
+                    focusSignal={cmFocusSignal}
+                    isActive={isActive}
+                />
+                </React.Suspense>
+                ) : (
+                <>
                 <Backdrop 
                     ref={backdropRef}
                     content={displayContent}
@@ -1750,6 +1843,18 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                 spellCheck={false}
                 />
                 
+                {showPopup && (
+                <WikiLinkPopup
+                    query={popupQuery}
+                    notes={linkCandidates}
+                    onSelect={insertWikiLink}
+                    position={popupPos}
+                    onClose={() => setShowPopup(false)}
+                    currentNoteId={note.id}
+                />
+                )}
+                </>
+                )}
                 {selectionMenu && (
                     <div 
                         className={`
@@ -1786,16 +1891,6 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                             `}></div>
                         )}
                     </div>
-                )}
-                {showPopup && (
-                <WikiLinkPopup
-                    query={popupQuery}
-                    notes={linkCandidates}
-                    onSelect={insertWikiLink}
-                    position={popupPos}
-                    onClose={() => setShowPopup(false)}
-                    currentNoteId={note.id}
-                />
                 )}
             </div>
             ) : (
