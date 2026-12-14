@@ -5,7 +5,7 @@ import type { CodeMirrorEditorHandle, SelectionMenuInfo } from './CodeMirrorEdit
 const CodeMirrorEditor = React.lazy(() => import('./CodeMirrorEditor'));
 import { extractLinks, renderMarkdown } from '../utils/markdown';
 import { sanitizeNoteHtml } from '../utils/sanitize';
-import { Edit3, Eye, RefreshCw, Bold, Italic, Strikethrough, Code, Link as LinkIcon, FilePlus, Link2, Info, AlertTriangle, Merge, Globe, Lock, MoreVertical, Folder as FolderIcon, FolderOpen, ChevronDown } from 'lucide-react';
+import { Edit3, Eye, ExternalLink, RefreshCw, Bold, Italic, Strikethrough, Code, Link as LinkIcon, FilePlus, Link2, Info, AlertTriangle, Merge, Globe, Lock, MoreVertical, Folder as FolderIcon, FolderOpen, ChevronDown } from 'lucide-react';
 
 // フォルダの階層構造をフラットなリスト（インデント情報付き）に変換するヘルパー
 const getFolderOptions = (folders: Folder[], parentId: string | null = null, depth = 0): { id: string | null, name: string, depth: number }[] => {
@@ -47,6 +47,7 @@ interface EditorProps {
   onModeChange: (mode: 'edit' | 'preview') => void;
   focusRequest?: { noteId: string; target: 'title' | 'body'; position?: 'start' | 'end'; seq: number } | null;
   editorEngine?: 'legacy' | 'codemirror';
+  publishSiteUrl?: string;
 }
 
 // Helper to highlight search terms
@@ -299,7 +300,7 @@ const NoteCard: React.FC<NoteCardProps> = ({ note, onLinkClick }) => {
 };
 
 
-const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLinkClick, onRefactorLinks, onCreateNoteWithContent, onMergeNotes, fontSize, isActive = true, highlightedLine, searchQuery, showPublishFeature = false, mode, onModeChange, focusRequest, editorEngine = 'codemirror' }) => {
+const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLinkClick, onRefactorLinks, onCreateNoteWithContent, onMergeNotes, fontSize, isActive = true, highlightedLine, searchQuery, showPublishFeature = false, mode, onModeChange, focusRequest, editorEngine = 'codemirror', publishSiteUrl }) => {
   const useCodeMirror = editorEngine === 'codemirror';
   const cmRef = useRef<CodeMirrorEditorHandle>(null);
   // Mode lives in App (per pane) so it survives note switches, while this
@@ -746,7 +747,10 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
   }, [note.id]);
 
   useEffect(() => {
-    if (mode === 'edit' && isActive) {
+    // On mobile, don't autofocus when navigating between notes: the
+    // on-screen keyboard would pop up on every random/link jump.
+    // Explicit creation focus goes through focusRequest instead.
+    if (mode === 'edit' && isActive && window.innerWidth >= 768) {
         if (useCodeMirror) cmRef.current?.focus();
         else textareaRef.current?.focus();
     }
@@ -1443,7 +1447,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
     const top = info.clientTop - rect.top;
     setSelectionMenu({
       top,
-      left: info.clientLeft - rect.left,
+      left: Math.max(90, Math.min(info.clientLeft - rect.left, rect.width - 90)),
       text: info.text,
       start: info.start,
       end: info.end,
@@ -1470,10 +1474,13 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
     [focusRequest, note.id],
   );
 
-  const cmHighlightedLine =
-    highlightedLine && highlightedLine.noteId === note.id
-      ? { lineIndex: highlightedLine.lineIndex }
-      : null;
+  const cmHighlightedLine = useMemo(
+    () =>
+      highlightedLine && highlightedLine.noteId === note.id
+        ? { lineIndex: highlightedLine.lineIndex }
+        : null,
+    [highlightedLine, note.id],
+  );
 
   const hasRelatedNotes = networkData.direct.length > 0 || Object.keys(networkData.hubs).length > 0;
 
@@ -1723,6 +1730,17 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                         {mode === 'edit' ? <Eye size={18} /> : <Edit3 size={18} />}
                     </button>
 
+                    {showPublishFeature && note.isPublished && publishSiteUrl && (
+                        <a
+                            href={`${publishSiteUrl.replace(/\/+$/, '')}/${note.id}.html`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="p-1.5 rounded transition-colors text-slate-400 dark:text-slate-500 hover:text-slate-800 dark:hover:text-slate-300"
+                            title="Open Published Page"
+                        >
+                            <ExternalLink size={18} />
+                        </a>
+                    )}
                     {showPublishFeature && (
                         <button
                             onClick={() => {
@@ -1859,7 +1877,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                 {selectionMenu && (
                     <div 
                         className={`
-                            z-50 flex items-center bg-slate-900 dark:bg-slate-200 shadow-xl border border-slate-700 dark:border-slate-300 gap-0.5 animate-in fade-in duration-100
+                            z-50 flex items-center bg-white dark:bg-slate-800 shadow-xl border border-gray-200 dark:border-slate-700 gap-0.5 animate-in fade-in duration-100
                             ${isMobile 
                                 ? 'absolute rounded-full px-3 py-2 shadow-2xl -translate-x-1/2 mt-8' 
                                 : selectionMenu.showBelow
@@ -1872,22 +1890,22 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                     >
                         {!selectionMenu.text.includes('\n') && (
                             <>
-                                <button onClick={() => handleWrapText('**')} className="p-1.5 md:p-1 text-slate-300 dark:text-slate-800 hover:text-white dark:hover:text-black hover:bg-slate-700 dark:hover:bg-slate-300 rounded" title="Bold"><Bold size={14} /></button>
-                                <button onClick={() => handleWrapText('*')} className="p-1.5 md:p-1 text-slate-300 dark:text-slate-800 hover:text-white dark:hover:text-black hover:bg-slate-700 dark:hover:bg-slate-300 rounded" title="Italic"><Italic size={14} /></button>
-                                <button onClick={() => handleWrapText('~~')} className="p-1.5 md:p-1 text-slate-300 dark:text-slate-800 hover:text-white dark:hover:text-black hover:bg-slate-700 dark:hover:bg-slate-300 rounded" title="Strikethrough"><Strikethrough size={14} /></button>
-                                <button onClick={() => handleWrapText('`')} className="p-1.5 md:p-1 text-slate-300 dark:text-slate-800 hover:text-white dark:hover:text-black hover:bg-slate-700 dark:hover:bg-slate-300 rounded" title="Code"><Code size={14} /></button>
-                                <button onClick={() => handleWrapText('[[')} className="p-1.5 md:p-1 text-slate-300 dark:text-slate-800 hover:text-white dark:hover:text-black hover:bg-slate-700 dark:hover:bg-slate-300 rounded" title="Link"><LinkIcon size={14} /></button>
+                                <button onClick={() => handleWrapText('**')} className="p-1.5 md:p-1 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-slate-700 rounded" title="Bold"><Bold size={14} /></button>
+                                <button onClick={() => handleWrapText('*')} className="p-1.5 md:p-1 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-slate-700 rounded" title="Italic"><Italic size={14} /></button>
+                                <button onClick={() => handleWrapText('~~')} className="p-1.5 md:p-1 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-slate-700 rounded" title="Strikethrough"><Strikethrough size={14} /></button>
+                                <button onClick={() => handleWrapText('`')} className="p-1.5 md:p-1 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-slate-700 rounded" title="Code"><Code size={14} /></button>
+                                <button onClick={() => handleWrapText('[[')} className="p-1.5 md:p-1 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-slate-700 rounded" title="Link"><LinkIcon size={14} /></button>
                             </>
                         )}
                         {selectionMenu.text.includes('\n') && (
-                            <button onClick={handleExtractNote} className="flex items-center gap-1.5 px-2 py-1.5 text-xs font-medium text-slate-300 dark:text-slate-800 hover:text-white dark:hover:text-black hover:bg-slate-700 dark:hover:bg-slate-300 rounded" title="Extract to New Note (Cmd+Shift+E)"><FilePlus size={14} /><span>Extract Note</span></button>
+                            <button onClick={handleExtractNote} className="flex items-center gap-1.5 px-2 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-slate-700 rounded" title="Extract to New Note (Cmd+Shift+E)"><FilePlus size={14} /><span>Extract Note</span></button>
                         )}
                         {!isMobile && (
                             <div className={`
-                                absolute left-1/2 w-2 h-2 bg-slate-900 dark:bg-slate-200 -translate-x-1/2 rotate-45
+                                absolute left-1/2 w-2 h-2 bg-white dark:bg-slate-800 -translate-x-1/2 rotate-45
                                 ${selectionMenu.showBelow
-                                    ? 'top-0 -translate-y-1/2 border-l border-t border-slate-700 dark:border-slate-300'
-                                    : 'bottom-0 translate-y-1/2 border-r border-b border-slate-700 dark:border-slate-300'
+                                    ? 'top-0 -translate-y-1/2 border-l border-t border-gray-200 dark:border-slate-700'
+                                    : 'bottom-0 translate-y-1/2 border-r border-b border-gray-200 dark:border-slate-700'
                                 }
                             `}></div>
                         )}

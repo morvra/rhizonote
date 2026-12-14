@@ -368,14 +368,23 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
         propsRef.current.onSelectionMenu(null);
         return;
       }
-      const coords = view.coordsAtPos(from);
-      if (!coords) return;
+      const startCoords = view.coordsAtPos(from);
+      const endCoords = view.coordsAtPos(to);
+      if (!startCoords) return;
+      // Center above the selected text; for multi-line selections use
+      // the editor's horizontal center above the first line.
+      const sameLine =
+        endCoords && Math.abs(endCoords.top - startCoords.top) < 2;
+      const clientLeft = sameLine
+        ? (startCoords.left + endCoords.right) / 2
+        : view.dom.getBoundingClientRect().left +
+          view.dom.getBoundingClientRect().width / 2;
       propsRef.current.onSelectionMenu({
         text: view.state.doc.sliceString(from, to),
         start: from,
         end: to,
-        clientTop: coords.top,
-        clientLeft: (coords.left + coords.right) / 2,
+        clientTop: startCoords.top,
+        clientLeft,
       });
     };
 
@@ -649,7 +658,8 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
             setFlashLine.of(lineIndex),
           ],
         });
-        view.focus();
+        // Don't pop the on-screen keyboard on mobile for a jump.
+        if (window.innerWidth >= 768) view.focus();
         setTimeout(() => view.dispatch({ effects: setFlashLine.of(null) }), 1600);
       }, 100);
       return () => clearTimeout(timer);

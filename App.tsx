@@ -229,6 +229,7 @@ export default function App() {
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [showPublishFeature, setShowPublishFeature] = useState(uiSettings.showPublishFeature ?? false);
   const [editorEngine, setEditorEngine] = useState<'legacy' | 'codemirror'>(uiSettings.editorEngine === 'legacy' ? 'legacy' : 'codemirror');
+  const [publishSiteUrl, setPublishSiteUrl] = useState<string>(uiSettings.publishSiteUrl ?? 'https://morvra.github.io/rhizoroji/');
 
   // Dropbox State
   const [dropboxToken, setDropboxToken] = useState<string | null>(() => localStorage.getItem(LS_KEY_DB_TOKEN));
@@ -439,6 +440,11 @@ export default function App() {
     } else {
       document.documentElement.classList.remove('dark');
     }
+    // Keep the PWA status bar the same color as the header.
+    const themeColor = document.querySelector('meta[name="theme-color"]');
+    if (themeColor) {
+      themeColor.setAttribute('content', theme === 'dark' ? '#020617' : '#ffffff');
+    }
   }, [theme]);
 
   useEffect(() => {
@@ -466,10 +472,11 @@ export default function App() {
           showTasks,
           autoSync,
           showPublishFeature,
-          editorEngine
+          editorEngine,
+          publishSiteUrl
       };
       localStorage.setItem(LS_KEY_UI_SETTINGS, JSON.stringify(settings));
-  }, [fontSize, sidebarWidth, splitRatio, sidebarVisible, showTasks, autoSync, showPublishFeature, editorEngine]);
+  }, [fontSize, sidebarWidth, splitRatio, sidebarVisible, showTasks, autoSync, showPublishFeature, editorEngine, publishSiteUrl]);
 
   useEffect(() => {
       const prefs = {
@@ -630,6 +637,7 @@ export default function App() {
               try {
                   await db.notes.clear();
                   await db.folders.clear();
+                  await db.tasks.clear();
                   localStorage.clear();
                   window.location.reload();
               } catch (e) {
@@ -675,6 +683,7 @@ export default function App() {
                   await db.notes.bulkPut(data.notes);
                   await db.folders.bulkPut(data.folders);
               });
+              await reindexAllTasks(data.notes);
               
               setDeletedPaths([]);
               setPendingRenames([]);
@@ -1711,6 +1720,7 @@ export default function App() {
                 })}
                 focusRequest={focusRequest}
                 editorEngine={editorEngine}
+                publishSiteUrl={publishSiteUrl}
             />
           );
       }
@@ -1721,6 +1731,10 @@ export default function App() {
   return (
     <div 
         className={`flex h-screen w-screen overflow-hidden font-sans bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-200 transition-colors duration-200`}
+        style={{
+            paddingTop: 'env(safe-area-inset-top)',
+            paddingBottom: 'env(safe-area-inset-bottom)',
+        }}
         onMouseMove={handleMouseMove}
         onMouseUp={stopResizing}
         onMouseLeave={stopResizing}
@@ -1781,7 +1795,7 @@ export default function App() {
       {/* Main Content */}
       <div className="flex-1 flex flex-col h-full min-w-0">
         <div 
-            className="h-10 border-b border-gray-200 dark:border-slate-800 flex items-center justify-between px-4 bg-gray-50 dark:bg-slate-900 gap-2 shrink-0 transition-colors duration-200 cursor-pointer"
+            className="h-10 border-b border-gray-200 dark:border-slate-800 flex items-center justify-between px-4 bg-white lg:bg-gray-50 dark:bg-slate-950 lg:dark:bg-slate-900 gap-2 shrink-0 transition-colors duration-200 cursor-pointer"
             onClick={handleToolbarClick}
         >
             {/* Toolbar */}
@@ -2162,6 +2176,19 @@ export default function App() {
                     <p className="text-xs text-slate-500 dark:text-slate-400">
                         Show publish toggle for notes (for public website generation)
                     </p>
+                    {showPublishFeature && (
+                        <div className="space-y-1">
+                            <label className="text-xs text-slate-500 dark:text-slate-400">Published Site URL</label>
+                            <input
+                                type="url"
+                                value={publishSiteUrl}
+                                onChange={(e) => setPublishSiteUrl(e.target.value)}
+                                placeholder="https://example.github.io/rhizoroji/"
+                                className="w-full bg-gray-100 dark:bg-slate-950 text-slate-800 dark:text-slate-200 rounded p-2 text-sm border border-gray-300 dark:border-slate-800 focus:border-indigo-500 focus:outline-none"
+                            />
+                            <p className="text-[10px] text-slate-500">Published notes link to {'<site>/<note-id>.html'}.</p>
+                        </div>
+                    )}
                 </div>
 
                  <div className="space-y-4 pt-4 border-t border-gray-200 dark:border-slate-800">

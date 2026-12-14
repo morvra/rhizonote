@@ -92,10 +92,12 @@
 }
 .cm-editor .cm-wiki-ghost {
   color: #ef4444; /* red-500 */
+  text-decoration-color: #ef4444;
   opacity: 0.75;
 }
 .dark .cm-editor .cm-wiki-ghost {
   color: #f87171; /* red-400 */
+  text-decoration-color: #f87171;
 }
 .cm-editor .cm-md-link {
   color: #2563eb; /* blue-600 */
