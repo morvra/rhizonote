@@ -1,5 +1,5 @@
 import {
-  insertLineToNoteFile,
+  appendLineToNoteFile,
   buildNoteFile,
   expandDailyTemplate,
   formatDateTitle,
@@ -16,9 +16,8 @@ const DEFAULT_SETTINGS = {
   homePath: '/Home.md',
   dailyTemplate: DEFAULT_DAILY_TEMPLATE,
   defaultTarget: 'daily',
-  insertPosition: 'end',
-  insertHeading: '',
   includePageLink: true,
+  linkPosition: 'after',
 };
 
 const getSettings = async () => {
@@ -138,7 +137,7 @@ const appendMemo = async (target, text, pageLink = null) => {
   if (!trimmed && !pageLink?.url) throw new Error('Memo is empty.');
   const { settings } = await getSettings();
   const now = new Date();
-  const line = memoLine(trimmed, now, pageLink);
+  const line = memoLine(trimmed, now, pageLink, settings.linkPosition);
 
   let path;
   let title;
@@ -158,7 +157,7 @@ const appendMemo = async (target, text, pageLink = null) => {
           title,
           `${target === 'daily' ? expandDailyTemplate(settings.dailyTemplate, now) : ''}${line}\n`,
         )
-      : insertLineToNoteFile(existing, line, settings.insertPosition, settings.insertHeading);
+      : appendLineToNoteFile(existing, line);
   await uploadFile(path, content);
   return { path, line };
 };

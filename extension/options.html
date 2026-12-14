@@ -31,15 +31,12 @@
 <label>Homeノートのパス
   <input id="homePath" placeholder="/Home.md">
 </label>
-<label>挿入位置
-  <select id="insertPosition">
-    <option value="end">末尾</option>
-    <option value="top">先頭（フロントマター直後）</option>
-    <option value="heading">指定した見出しの直下</option>
+<label>ページリンクの挿入位置
+  <select id="linkPosition">
+    <option value="after">メモの後（- HH:mm hoge [title](url)）</option>
+    <option value="before">メモの前（- HH:mm [title](url) hoge）</option>
+    <option value="newline">次の行（インデント付き）</option>
   </select>
-</label>
-<label>見出し（挿入位置が「見出しの直下」のとき。例: ## Memo）
-  <input id="insertHeading" placeholder="## Memo">
 </label>
 <label><input type="checkbox" id="includePageLink" style="width:auto"> ページリンクを既定で追加する</label>
 <label>ポップアップの既定の追記先

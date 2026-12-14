@@ -12,8 +12,7 @@ const refresh = async () => {
     $('homePath').value = res.settings.homePath;
     $('defaultTarget').value = res.settings.defaultTarget;
     $('dailyTemplate').value = res.settings.dailyTemplate;
-    $('insertPosition').value = res.settings.insertPosition || 'end';
-    $('insertHeading').value = res.settings.insertHeading || '';
+    $('linkPosition').value = res.settings.linkPosition || 'after';
     $('includePageLink').checked = res.settings.includePageLink !== false;
   }
 };
@@ -39,8 +38,7 @@ $('save').addEventListener('click', async () => {
       homePath: $('homePath').value.trim() || '/Home.md',
       defaultTarget: $('defaultTarget').value,
       dailyTemplate: $('dailyTemplate').value,
-      insertPosition: $('insertPosition').value,
-      insertHeading: $('insertHeading').value.trim(),
+      linkPosition: $('linkPosition').value,
       includePageLink: $('includePageLink').checked,
     },
   });

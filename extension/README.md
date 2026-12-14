@@ -32,10 +32,11 @@ template in the options page.
 
 - If Rhizonote has unsynced local edits to the same note, a later sync can
   conflict with an appended memo. Append after syncing when in doubt.
-- Insertion position is configurable in the options page: end of note,
-  top (right after the frontmatter), or directly under a named heading
-  line (falls back to the end when the heading is absent).
-- Settings (daily folder, Home path, template, default target, insertion
+- The page link's position within the memo line is configurable in the
+  options page: after the memo (default), before it, or on the next line
+  indented under it. The memo itself is always appended to the end of
+  the note.
+- Settings (daily folder, Home path, template, default target, link
   position, page-link default) live in the
   options page and are stored in `chrome.storage.local` together with the
   Dropbox refresh token.
