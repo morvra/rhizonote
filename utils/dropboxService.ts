@@ -3,6 +3,24 @@ import { Note, Folder } from '../types';
 
 const CLIENT_ID = '2reog117jgm9gmw';
 
+// Cache the Dropbox client so its access token is reused across syncs.
+// The SDK refreshes the token internally when it expires, but only within
+// one client instance; creating a new client per sync forced a token
+// refresh request every time. Keyed by credential so reconnecting with a
+// different account/token picks up a fresh client.
+let cachedClient: Dropbox | null = null;
+let cachedClientKey: string | null = null;
+
+const getDropboxClient = (auth: { accessToken?: string | null, refreshToken?: string | null }): Dropbox => {
+  const key = auth.refreshToken ? `refresh:${auth.refreshToken}` : `access:${auth.accessToken}`;
+  if (cachedClient && cachedClientKey === key) return cachedClient;
+  cachedClient = auth.refreshToken
+    ? new Dropbox({ clientId: CLIENT_ID, refreshToken: auth.refreshToken })
+    : new Dropbox({ accessToken: auth.accessToken! });
+  cachedClientKey = key;
+  return cachedClient;
+};
+
 export interface SyncData {
   notes: Note[];
   folders: Folder[];
@@ -119,19 +137,10 @@ export const syncDropboxData = async (
     showPublishFeature: boolean = false
 ): Promise<SyncData> => {
   
-  // Initialize Dropbox client with Refresh Token if available (Preferred)
-  let dbx: Dropbox;
-  
-  if (auth.refreshToken) {
-      dbx = new Dropbox({ 
-          clientId: CLIENT_ID, 
-          refreshToken: auth.refreshToken 
-      });
-  } else if (auth.accessToken) {
-      dbx = new Dropbox({ accessToken: auth.accessToken });
-  } else {
+  if (!auth.refreshToken && !auth.accessToken) {
       throw new Error("No credentials provided for sync.");
   }
+  const dbx = getDropboxClient(auth);
 
   const log: string[] = [];
 
