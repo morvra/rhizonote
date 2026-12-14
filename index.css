@@ -67,17 +67,17 @@
 .cm-editor.cm-focused .cm-selectionBackground {
   background: rgba(99, 102, 241, 0.25);
 }
-/* Active-line tint only while the user is actually editing (pointer/key
-   interaction), not on autofocus, and not with the keyboard dismissed.
+/* Active-line tint while focused (autofocus included, cursor is visible
+   then), but not after blur or with the keyboard dismissed.
    The base rule must override CodeMirror's own pale-blue active-line
    background (#cceeff44), which otherwise shows whenever our tint is off. */
 .cm-editor .cm-line.cm-activeLine {
   background: transparent;
 }
-.cm-editor.cm-user-editing:not(.cm-keyboard-closed) .cm-line.cm-activeLine {
+.cm-editor.cm-focused:not(.cm-keyboard-closed) .cm-line.cm-activeLine {
   background: rgba(99, 102, 241, 0.05);
 }
-.dark .cm-editor.cm-user-editing:not(.cm-keyboard-closed) .cm-line.cm-activeLine {
+.dark .cm-editor.cm-focused:not(.cm-keyboard-closed) .cm-line.cm-activeLine {
   background: rgba(99, 102, 241, 0.1);
 }
 /* No selection tint while not editing: unfocused, or keyboard dismissed

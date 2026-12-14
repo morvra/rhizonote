@@ -67,6 +67,19 @@ interface CodeMirrorEditorProps {
 
 const forceDecorations = StateEffect.define<null>();
 const setFlashLine = StateEffect.define<number | null>();
+// Whether the user is actually editing (focused, and keyboard open on
+// mobile). When false, the cursor line renders in preview form too:
+// checkboxes/images as widgets instead of Markdown source.
+const setEditingActive = StateEffect.define<boolean>();
+const editingActiveField = StateField.define<boolean>({
+  create: () => false,
+  update(value, tr) {
+    for (const effect of tr.effects) {
+      if (effect.is(setEditingActive)) return effect.value;
+    }
+    return value;
+  },
+});
 
 const flashLineField = StateField.define<number | null>({
   create: () => null,
@@ -164,6 +177,7 @@ function buildDecorations(view: EditorView, ctx: DecorationContext): DecorationS
   const { state } = view;
   const selection = state.selection.main;
   const flashLine = state.field(flashLineField, false);
+  const editingActive = state.field(editingActiveField, false) ?? false;
 
   // Fence state must be known at the first visible line, so scan from the top.
   let inCodeBlock = false;
@@ -183,7 +197,7 @@ function buildDecorations(view: EditorView, ctx: DecorationContext): DecorationS
     while (pos <= range.to) {
       const line = state.doc.lineAt(pos);
       const text = line.text;
-      const cursorOnLine = selection.from <= line.to && selection.to >= line.from;
+      const cursorOnLine = editingActive && selection.from <= line.to && selection.to >= line.from;
 
       if (flashLine !== null && flashLine !== undefined && line.number - 1 === flashLine) {
         builder.add(line.from, line.from, Decoration.line({ class: 'cm-flash-line' }));
@@ -420,7 +434,7 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
           }
           update(update: ViewUpdate) {
             const forced = update.transactions.some((tr) =>
-              tr.effects.some((e) => e.is(forceDecorations) || e.is(setFlashLine)),
+              tr.effects.some((e) => e.is(forceDecorations) || e.is(setFlashLine) || e.is(setEditingActive)),
             );
             if (update.docChanged || update.viewportChanged || update.selectionSet || forced) {
               this.decorations = buildDecorations(update.view, {
@@ -506,6 +520,7 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
           indentUnit.of('  '),
           placeholder('Start typing...'),
           flashLineField,
+          editingActiveField,
           decorationPlugin,
           Prec.highest(
             keymap.of([
@@ -567,7 +582,14 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
               }
               return false;
             },
-            blur: () => {
+            focus: (_event, view) => {
+              if (!view.dom.classList.contains('cm-keyboard-closed')) {
+                view.dispatch({ effects: setEditingActive.of(true) });
+              }
+              return false;
+            },
+            blur: (_event, view) => {
+              view.dispatch({ effects: setEditingActive.of(false) });
               propsRef.current.onBlur();
               propsRef.current.onSelectionMenu(null);
               setPopup(null);
@@ -600,28 +622,19 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
       const vv = window.visualViewport;
       const updateKeyboardClass = () => {
         const keyboardClosed = window.innerWidth < 768 && (!vv || vv.height > window.innerHeight * 0.85);
+        const wasClosed = view.dom.classList.contains('cm-keyboard-closed');
         view.dom.classList.toggle('cm-keyboard-closed', keyboardClosed);
+        if (keyboardClosed !== wasClosed) {
+          view.dispatch({ effects: setEditingActive.of(!keyboardClosed && view.hasFocus) });
+        }
       };
       updateKeyboardClass();
       vv?.addEventListener('resize', updateKeyboardClass);
       window.addEventListener('resize', updateKeyboardClass);
 
-      // The active-line tint should follow actual editing, not autofocus:
-      // opening a note focuses the editor programmatically, which would light
-      // up the first line before the user touches anything. Mark the editor
-      // as user-editing on the first pointer/key interaction, clear on blur.
-      const markUserEditing = () => view.dom.classList.add('cm-user-editing');
-      const clearUserEditing = () => view.dom.classList.remove('cm-user-editing');
-      view.dom.addEventListener('pointerdown', markUserEditing);
-      view.dom.addEventListener('keydown', markUserEditing);
-      view.dom.addEventListener('focusout', clearUserEditing);
-
       return () => {
         vv?.removeEventListener('resize', updateKeyboardClass);
         window.removeEventListener('resize', updateKeyboardClass);
-        view.dom.removeEventListener('pointerdown', markUserEditing);
-        view.dom.removeEventListener('keydown', markUserEditing);
-        view.dom.removeEventListener('focusout', clearUserEditing);
         view.destroy();
         viewRef.current = null;
       };
