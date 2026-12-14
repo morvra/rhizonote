@@ -40,7 +40,7 @@ export const parseInline = (text: string, existingTitles?: Set<string>) => {
              return addPlaceholder(`<code class="bg-gray-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-sm font-mono text-indigo-600 dark:text-indigo-400">${escapeHtml(code)}</code>`);
         })
         .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_match, alt, src) => {
-            return addPlaceholder(`<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" class="max-w-full rounded-lg border border-gray-200 dark:border-slate-800" />`);
+            return addPlaceholder(`<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" class="max-w-full rounded-lg border border-gray-200 dark:border-slate-800 align-top" />`);
         })
         .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_match, txt, href) => {
             return addPlaceholder(`<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" class="text-blue-600 dark:text-blue-400 hover:underline">${escapeHtml(txt)}</a>`);
@@ -245,6 +245,11 @@ export const renderMarkdown = (content: string, existingTitles?: Set<string>) =>
 
         if (line.trim() === '') {
             html += '<br>';
+            continue;
+        }
+
+        if (/^\s*!\[[^\]]*\]\([^)]+\)\s*$/.test(line)) {
+            html += `<div class="leading-none">${parseInline(line.trim(), existingTitles)}</div>`;
             continue;
         }
 
