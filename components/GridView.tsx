@@ -81,12 +81,33 @@ const NoteCard: React.FC<{ note: Note; onSelect: () => void }> = ({ note, onSele
 };
 
 const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFeature = false }) => {
-  const [search, setSearch] = useState('');
-  const [sortField, setSortField] = useState<SortField>('updated');
-  const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
-  
+  // Search / sort / published filter persist across note navigation and
+  // reloads (localStorage), restored on mount.
+  const [savedView] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('rhizonote_grid_view') || '{}');
+    } catch {
+      return {};
+    }
+  });
+  const [search, setSearch] = useState<string>(typeof savedView.search === 'string' ? savedView.search : '');
+  const [sortField, setSortField] = useState<SortField>(
+    ['updated', 'created', 'name'].includes(savedView.sortField) ? savedView.sortField : 'updated'
+  );
+  const [sortDirection, setSortDirection] = useState<SortDirection>(
+    savedView.sortDirection === 'asc' ? 'asc' : 'desc'
+  );
+
   // 公開済みのみ表示するトグル用ステート
-  const [showPublishedOnly, setShowPublishedOnly] = useState(false);
+  const [showPublishedOnly, setShowPublishedOnly] = useState(savedView.showPublishedOnly === true);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('rhizonote_grid_view', JSON.stringify({ search, sortField, sortDirection, showPublishedOnly }));
+    } catch {
+      // storage unavailable; view state just won't persist
+    }
+  }, [search, sortField, sortDirection, showPublishedOnly]);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // Header tap/click scrolls back to the top (event from App toolbar).
