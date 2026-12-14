@@ -64,10 +64,10 @@
 .cm-editor .cm-placeholder {
   color: #94a3b8; /* slate-400 */
 }
-.cm-editor .cm-activeLine {
+.cm-editor.cm-focused .cm-activeLine {
   background: rgba(99, 102, 241, 0.05);
 }
-.dark .cm-editor .cm-activeLine {
+.dark .cm-editor.cm-focused .cm-activeLine {
   background: rgba(99, 102, 241, 0.1);
 }
 .cm-editor .cm-selectionBackground,
