@@ -171,7 +171,7 @@ const NoteItem: React.FC<NoteItemProps> = ({
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className={`group relative flex items-center px-2 py-2 md:py-1.5 ml-2 mb-px rounded-md cursor-pointer transition-colors select-none ${
+      className={`group relative flex items-center px-2 py-2 md:py-1.5 ml-2 mb-px cursor-pointer transition-colors select-none ${
         note.id === activeNoteId
           ? 'bg-indigo-100 dark:bg-indigo-600/20 text-indigo-700 dark:text-indigo-300 border-l-2 border-indigo-500'
           : 'text-slate-600 dark:text-slate-400 hover:bg-gray-200 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-200 border-l-2 border-transparent'
@@ -454,7 +454,7 @@ const FolderItem: React.FC<{
 
   return (
     <div 
-      className={`mb-px rounded transition-colors ${isDragOver ? 'bg-indigo-50 dark:bg-slate-800/50 ring-1 ring-indigo-500' : ''}`}
+      className={`mb-px transition-colors ${isDragOver ? 'bg-indigo-50 dark:bg-slate-800/50 ring-1 ring-indigo-500' : ''}`}
       draggable={canDrag()}
       onDragStart={handleDragStart}
       onDrop={handleDrop}
@@ -462,7 +462,7 @@ const FolderItem: React.FC<{
       onDragLeave={handleDragLeave}
     >
       <div 
-        className={`group relative flex items-center px-2 py-2 md:py-1.5 rounded cursor-pointer select-none text-slate-500 dark:text-slate-400 transition-colors ${
+        className={`group relative flex items-center px-2 py-2 md:py-1.5 cursor-pointer select-none text-slate-500 dark:text-slate-400 transition-colors ${
           isDragOver 
             ? 'text-indigo-600 dark:text-indigo-200' 
             : 'hover:bg-gray-200 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-200'
@@ -941,7 +941,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                         <div className="max-h-60 overflow-y-auto border-t border-gray-200 dark:border-slate-800 bg-gray-100/50 dark:bg-slate-950/50 p-2 shadow-inner">
                              <div className="mb-2 text-xs md:text-[10px] text-slate-400 px-2 italic text-center">Items are deleted after 30 days</div>
                             {trashedFolders.map(folder => (
-                                <div key={folder.id} className="group relative flex items-center px-2 py-2 md:py-1.5 text-slate-500 dark:text-slate-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded mb-0.5">
+                                <div key={folder.id} className="group relative flex items-center px-2 py-2 md:py-1.5 text-slate-500 dark:text-slate-500 hover:bg-red-50 dark:hover:bg-red-900/20 mb-0.5">
                                     <div className="flex items-center gap-2 truncate w-full">
                                         <FolderIcon size={14} className="md:w-[12px] md:h-[12px]" />
                                         <span className="text-sm md:text-xs line-through truncate">{folder.name}</span>
