@@ -16,6 +16,7 @@ import {
   ViewUpdate,
   WidgetType,
   drawSelection,
+  highlightActiveLine,
 } from '@codemirror/view';
 import {
   defaultKeymap,
@@ -500,6 +501,7 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
         extensions: [
           history(),
           drawSelection(),
+          highlightActiveLine(),
           EditorView.lineWrapping,
           indentUnit.of('  '),
           placeholder('Start typing...'),
@@ -604,9 +606,22 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
       vv?.addEventListener('resize', updateKeyboardClass);
       window.addEventListener('resize', updateKeyboardClass);
 
+      // The active-line tint should follow actual editing, not autofocus:
+      // opening a note focuses the editor programmatically, which would light
+      // up the first line before the user touches anything. Mark the editor
+      // as user-editing on the first pointer/key interaction, clear on blur.
+      const markUserEditing = () => view.dom.classList.add('cm-user-editing');
+      const clearUserEditing = () => view.dom.classList.remove('cm-user-editing');
+      view.dom.addEventListener('pointerdown', markUserEditing);
+      view.dom.addEventListener('keydown', markUserEditing);
+      view.dom.addEventListener('focusout', clearUserEditing);
+
       return () => {
         vv?.removeEventListener('resize', updateKeyboardClass);
         window.removeEventListener('resize', updateKeyboardClass);
+        view.dom.removeEventListener('pointerdown', markUserEditing);
+        view.dom.removeEventListener('keydown', markUserEditing);
+        view.dom.removeEventListener('focusout', clearUserEditing);
         view.destroy();
         viewRef.current = null;
       };
