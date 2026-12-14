@@ -6,7 +6,7 @@ const CodeMirrorEditor = React.lazy(() => import('./CodeMirrorEditor'));
 import { extractLinks, renderMarkdown } from '../utils/markdown';
 import { sanitizeNoteHtml } from '../utils/sanitize';
 import { cycleListMarker } from '../utils/editorTokens';
-import { Edit3, Eye, ExternalLink, RefreshCw, Bold, Italic, Strikethrough, Code, Link as LinkIcon, FilePlus, Link2, Info, AlertTriangle, Merge, Globe, Lock, MoreVertical, Folder as FolderIcon, FolderOpen, ChevronDown } from 'lucide-react';
+import { Edit3, Eye, ExternalLink, RefreshCw, Bold, Italic, Strikethrough, Code, Link as LinkIcon, FilePlus, Link2, Info, AlertTriangle, Merge, Globe, Lock, MoreVertical, Trash2, Folder as FolderIcon, FolderOpen, ChevronDown } from 'lucide-react';
 
 // フォルダの階層構造をフラットなリスト（インデント情報付き）に変換するヘルパー
 const getFolderOptions = (folders: Folder[], parentId: string | null = null, depth = 0): { id: string | null, name: string, depth: number }[] => {
@@ -49,6 +49,7 @@ interface EditorProps {
   focusRequest?: { noteId: string; target: 'title' | 'body'; position?: 'start' | 'end'; seq: number } | null;
   editorEngine?: 'legacy' | 'codemirror';
   publishSiteUrl?: string;
+  onDeleteNote?: (id: string) => void;
 }
 
 // Helper to highlight search terms
@@ -301,7 +302,7 @@ const NoteCard: React.FC<NoteCardProps> = ({ note, onLinkClick }) => {
 };
 
 
-const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLinkClick, onRefactorLinks, onCreateNoteWithContent, onMergeNotes, fontSize, isActive = true, highlightedLine, searchQuery, showPublishFeature = false, mode, onModeChange, focusRequest, editorEngine = 'codemirror', publishSiteUrl }) => {
+const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLinkClick, onRefactorLinks, onCreateNoteWithContent, onMergeNotes, fontSize, isActive = true, highlightedLine, searchQuery, showPublishFeature = false, mode, onModeChange, focusRequest, editorEngine = 'codemirror', publishSiteUrl, onDeleteNote }) => {
   const useCodeMirror = editorEngine === 'codemirror';
   const cmRef = useRef<CodeMirrorEditorHandle>(null);
   // Mode lives in App (per pane) so it survives note switches, while this
@@ -1616,6 +1617,15 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                                             {getCleanCharCount(displayContent).toLocaleString()}
                                          </span>
                                     </div>
+                                    {onDeleteNote && (
+                                        <button
+                                            onClick={() => { setShowMobileMenu(false); onDeleteNote(note.id); }}
+                                            className="flex items-center gap-2 w-full mt-3 px-2 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded transition-colors"
+                                        >
+                                            <Trash2 size={16} />
+                                            <span>Delete Note</span>
+                                        </button>
+                                    )}
                                 </div>
                             </div>
                         </>
@@ -1702,6 +1712,18 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                                                 </span>
                                             </div>
                                         </div>
+
+                                        {onDeleteNote && (
+                                            <div className="pt-2 border-t border-gray-100 dark:border-slate-800">
+                                                <button
+                                                    onClick={() => { setShowInfo(false); onDeleteNote(note.id); }}
+                                                    className="flex items-center gap-2 w-full px-2 py-1.5 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded transition-colors"
+                                                >
+                                                    <Trash2 size={14} />
+                                                    <span>Delete Note</span>
+                                                </button>
+                                            </div>
+                                        )}
                                     </div>
                                 </div>
                             </div>

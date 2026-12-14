@@ -298,6 +298,22 @@ export default function App() {
   const [defaultNewNoteTemplateId, setDefaultNewNoteTemplateId] = useState<string>(templatePrefs.defaultId || '');
 
   const [confirmModal, setConfirmModal] = useState<ConfirmModalState>({ isOpen: false, message: '', onConfirm: () => {} });
+
+  useEffect(() => {
+      if (!confirmModal.isOpen) return;
+      const handleKeyDown = (e: KeyboardEvent) => {
+          if (e.isComposing) return;
+          if (e.key === 'Enter') {
+              e.preventDefault();
+              confirmModal.onConfirm();
+          } else if (e.key === 'Escape') {
+              e.preventDefault();
+              setConfirmModal({ isOpen: false, message: '', onConfirm: () => {} });
+          }
+      };
+      window.addEventListener('keydown', handleKeyDown);
+      return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [confirmModal]);
   const [inputModal, setInputModal] = useState<InputModalState>({ isOpen: false, title: '', value: '', onConfirm: () => {} });
 
   const [sortField, setSortField] = useState<SortField>(() => {
@@ -1151,7 +1167,7 @@ export default function App() {
             addUnsyncedId(id);
             await db.notes.update(id, { deletedAt: now, updatedAt: now });
             await removeTasksForNote(id);
-            setPanes(prev => prev.map(paneId => paneId === id ? null : paneId));
+            setPanes(prev => prev.map(paneId => paneId === id ? VIEW_GRID : paneId));
             setConfirmModal({ isOpen: false, message: '', onConfirm: () => {} });
         }
     });
@@ -1721,6 +1737,7 @@ export default function App() {
                 focusRequest={focusRequest}
                 editorEngine={editorEngine}
                 publishSiteUrl={publishSiteUrl}
+                onDeleteNote={handleDeleteNote}
             />
           );
       }
