@@ -296,7 +296,7 @@ const NoteCard: React.FC<NoteCardProps> = ({ note, onLinkClick, direction = null
     return (
         <div
             className={`
-                relative bg-white dark:bg-slate-900 border rounded-lg p-2.5 shadow-sm hover:shadow-md transition-shadow cursor-pointer flex flex-col h-[100px] overflow-hidden
+                relative bg-white dark:bg-slate-900 border rounded-lg p-2.5 shadow-sm hover:shadow-md transition-shadow cursor-pointer flex flex-col h-[116px] overflow-hidden
                 ${note.isGhost
                     ? 'border-dashed border-slate-300 dark:border-slate-700 opacity-90'
                     : 'border-gray-200 dark:border-slate-800'}
