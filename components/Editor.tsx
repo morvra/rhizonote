@@ -4,6 +4,7 @@ import WikiLinkPopup from './WikiLinkPopup';
 import type { CodeMirrorEditorHandle, SelectionMenuInfo } from './CodeMirrorEditor';
 const CodeMirrorEditor = React.lazy(() => import('./CodeMirrorEditor'));
 import { extractLinks, renderMarkdown } from '../utils/markdown';
+import { sanitizeNoteHtml } from '../utils/sanitize';
 import { Edit3, Eye, RefreshCw, Bold, Italic, Strikethrough, Code, Link as LinkIcon, FilePlus, Link2, Info, AlertTriangle, Merge, Globe, Lock, MoreVertical, Folder as FolderIcon, FolderOpen, ChevronDown } from 'lucide-react';
 
 // フォルダの階層構造をフラットなリスト（インデント情報付き）に変換するヘルパー
@@ -1897,10 +1898,10 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
             <div 
                 className="w-full h-full px-6 pt-4 pb-12 prose prose-slate dark:prose-invert max-w-none transition-colors duration-200 flex-1 min-h-[200px] break-words"
                 style={{ fontSize: `${fontSize}px` }}
-                dangerouslySetInnerHTML={renderMarkdown(
-                    displayContent, 
+                dangerouslySetInnerHTML={{ __html: sanitizeNoteHtml(renderMarkdown(
+                    displayContent,
                     new Set(allNotes.filter(n => !n.deletedAt).map(n => n.title))
-                )}
+                ).__html) }}
                 onClick={handlePreviewClick}
             />
             )}

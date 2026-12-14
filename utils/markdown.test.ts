@@ -76,6 +76,15 @@ describe('renderMarkdown', () => {
     expect(__html).toContain('>2</td>');
   });
 
+
+  it('escapes HTML inside inline code but passes raw HTML through', () => {
+    expect(parseInline('`<div>`')).toContain('&lt;div&gt;');
+    // Raw HTML renders on purpose; sanitizeNoteHtml strips the dangerous parts.
+    expect(renderMarkdown('<div class="x">hi</div>').__html).toContain(
+      '<div class="x">hi</div>',
+    );
+  });
+
   it('renders lists, blockquotes and horizontal rules', () => {
     const { __html } = renderMarkdown('- item\n> quote\n---');
     expect(__html).toContain('list-disc');

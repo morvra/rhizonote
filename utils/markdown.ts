@@ -14,6 +14,16 @@ export const extractLinks = (content: string): string[] => {
     return links;
 };
 
+// Escape text that must be shown literally (code spans, attribute values).
+// Raw HTML elsewhere in a note is rendered on purpose and sanitized at
+// display time (see utils/sanitize.ts).
+const escapeHtml = (text: string) =>
+    text
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
 // Simple Markdown Parser for Preview Mode
 export const parseInline = (text: string, existingTitles?: Set<string>) => {
     const placeholders: string[] = [];
@@ -27,13 +37,13 @@ export const parseInline = (text: string, existingTitles?: Set<string>) => {
         .replace(/\*(.*?)\*/g, '<em class="italic">$1</em>')
         .replace(/~~(.*?)~~/g, '<del class="line-through text-slate-400">$1</del>')
         .replace(/`([^`]+)`/g, (_match, code) => {
-             return addPlaceholder(`<code class="bg-gray-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-sm font-mono text-indigo-600 dark:text-indigo-400">${code}</code>`);
+             return addPlaceholder(`<code class="bg-gray-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-sm font-mono text-indigo-600 dark:text-indigo-400">${escapeHtml(code)}</code>`);
         })
         .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_match, alt, src) => {
-            return addPlaceholder(`<img src="${src}" alt="${alt}" class="max-w-full rounded-lg border border-gray-200 dark:border-slate-800" />`);
+            return addPlaceholder(`<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" class="max-w-full rounded-lg border border-gray-200 dark:border-slate-800" />`);
         })
         .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_match, txt, href) => {
-            return addPlaceholder(`<a href="${href}" target="_blank" rel="noopener noreferrer" class="text-blue-600 dark:text-blue-400 hover:underline">${txt}</a>`);
+            return addPlaceholder(`<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" class="text-blue-600 dark:text-blue-400 hover:underline">${escapeHtml(txt)}</a>`);
         })
         .replace(/\[\[(.*?)\]\]/g, (_match, title) => {
             const exists = existingTitles ? existingTitles.has(title) : true;
@@ -41,7 +51,7 @@ export const parseInline = (text: string, existingTitles?: Set<string>) => {
                 ? "wiki-link text-indigo-600 dark:text-indigo-400 cursor-pointer hover:underline font-medium"
                 : "wiki-link text-red-500 dark:text-red-400 cursor-pointer hover:underline opacity-80";
 
-            return addPlaceholder(`<span class="${className}" data-link="${title}">${title}</span>`);
+            return addPlaceholder(`<span class="${className}" data-link="${escapeHtml(title)}">${escapeHtml(title)}</span>`);
         })
         .replace(/(https?:\/\/[^\s)]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer" class="text-blue-600 dark:text-blue-400 hover:underline">$1</a>');
 
