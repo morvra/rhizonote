@@ -70,9 +70,16 @@
 .dark .cm-editor.cm-focused .cm-activeLine {
   background: rgba(99, 102, 241, 0.1);
 }
-.cm-editor .cm-selectionBackground,
 .cm-editor.cm-focused .cm-selectionBackground {
   background: rgba(99, 102, 241, 0.25);
+}
+/* No line/selection tint while not editing: unfocused, or keyboard dismissed
+   on mobile (iOS keeps focus then, so cm-focused alone is not enough). */
+.cm-editor.cm-keyboard-closed .cm-activeLine,
+.dark .cm-editor.cm-keyboard-closed .cm-activeLine,
+.cm-editor.cm-keyboard-closed .cm-selectionBackground,
+.cm-editor:not(.cm-focused) .cm-selectionBackground {
+  background: transparent;
 }
 .cm-editor .cm-cursor {
   border-left-color: #4f46e5;

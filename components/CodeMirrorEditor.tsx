@@ -593,7 +593,22 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
 
       const view = new EditorView({ state, parent: rootRef.current });
       viewRef.current = view;
+
+      // iOS keeps focus when the keyboard is dismissed, so cm-focused (and the
+      // active-line highlight) would linger. Track the visual viewport: when
+      // it is back to full height on a narrow screen, the keyboard is closed.
+      const vv = window.visualViewport;
+      const updateKeyboardClass = () => {
+        const keyboardClosed = window.innerWidth < 768 && (!vv || vv.height > window.innerHeight * 0.85);
+        view.dom.classList.toggle('cm-keyboard-closed', keyboardClosed);
+      };
+      updateKeyboardClass();
+      vv?.addEventListener('resize', updateKeyboardClass);
+      window.addEventListener('resize', updateKeyboardClass);
+
       return () => {
+        vv?.removeEventListener('resize', updateKeyboardClass);
+        window.removeEventListener('resize', updateKeyboardClass);
         view.destroy();
         viewRef.current = null;
       };
