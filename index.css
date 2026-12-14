@@ -10,12 +10,13 @@ body {
 
 /* iOS applies a scroll-edge blur band at the top of the screen in PWAs.
    Push the whole UI below it on phone/tablet widths.
-   Fixed positioning + dvh keep the header pinned: with plain 100vh, iOS
-   scrolls the whole page (header included) when the keyboard opens. */
+   Fixed positioning keeps the header pinned: with plain 100vh, iOS
+   scrolls the whole page (header included) when the keyboard opens.
+   No explicit height: 100dvh computes short in iOS PWAs and leaves a
+   blank strip above the footer; inset: 0 alone stretches to the screen. */
 .app-root {
   position: fixed;
   inset: 0;
-  height: 100dvh;
   padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
