@@ -352,7 +352,6 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [isMobile, setIsMobile] = useState(false);
   const [isLgScreen, setIsLgScreen] = useState(false);
-  const [directExpanded, setDirectExpanded] = useState(false);
   const [expandedHubs, setExpandedHubs] = useState<Set<string>>(new Set());
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 1024px)');
@@ -2012,7 +2011,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                         <div className="mb-6">
                             <h3 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-3">Direct References ({networkData.direct.length})</h3>
                             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                                {(directExpanded ? networkData.direct : networkData.direct.slice(0, (isLgScreen ? 4 : 2) * 3)).map(({ note: n, direction }) => (
+                                {networkData.direct.map(({ note: n, direction }) => (
                                     <NoteCard
                                         key={n.id}
                                         note={n}
@@ -2022,15 +2021,6 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                                     />
                                 ))}
                             </div>
-                            {networkData.direct.length > (isLgScreen ? 4 : 2) * 3 && (
-                                <button
-                                    type="button"
-                                    onClick={() => setDirectExpanded(prev => !prev)}
-                                    className="mt-2 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 underline"
-                                >
-                                    {directExpanded ? '折りたたむ' : `すべて表示（あと${networkData.direct.length - (isLgScreen ? 4 : 2) * 3}件）`}
-                                </button>
-                            )}
                         </div>
                     )}
 
