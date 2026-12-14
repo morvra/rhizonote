@@ -1996,7 +1996,10 @@ export default function App() {
       </div>
 
       {/* Mobile Bottom Toolbar */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white dark:bg-slate-900 border-t border-gray-200 dark:border-slate-800 flex items-center justify-between px-4 pt-3 pb-5 gap-4">
+      <div
+        className="md:hidden fixed left-4 right-4 z-30 flex items-center justify-between gap-4 px-5 py-2.5 rounded-[28px] bg-white/70 dark:bg-slate-900/70 backdrop-blur-xl backdrop-saturate-150 border border-white/60 dark:border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.18)]"
+        style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)' }}
+      >
         <div className="flex items-center gap-5 overflow-x-auto no-scrollbar mask-linear-fade">
             <button
                 onClick={handleOpenGridView}
@@ -2046,7 +2049,7 @@ export default function App() {
 
         <button
             onClick={() => handleCreateNote()}
-            className="w-12 h-12 flex items-center justify-center bg-indigo-600 text-white rounded-full shadow-lg shadow-indigo-600/30 active:scale-95 transition-transform shrink-0"
+            className="w-11 h-11 flex items-center justify-center bg-indigo-600 text-white rounded-full shadow-lg shadow-indigo-600/30 active:scale-95 transition-transform shrink-0"
             title="New Note"
         >
             <Plus size={24} />

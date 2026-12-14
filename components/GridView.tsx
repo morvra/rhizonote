@@ -205,7 +205,7 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
             </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6 pb-28 md:pb-6" ref={scrollRef}>
+        <div className="flex-1 overflow-y-auto p-6 pb-32 md:pb-6" ref={scrollRef}>
             {pinnedNotes.length > 0 && (
                 <div className="max-w-7xl mx-auto mb-8">
                     <h3 className="flex items-center gap-1.5 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-3">
