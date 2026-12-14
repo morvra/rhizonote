@@ -126,7 +126,7 @@ const NoteItem: React.FC<NoteItemProps> = ({
       } ${isDragOver ? 'ring-2 ring-indigo-400 dark:ring-indigo-500' : ''}`}
       onClick={() => !isTrash && onSelect(note.id)}
     >
-      <div className="flex flex-col w-full overflow-hidden">
+      <div className="flex flex-col w-full overflow-hidden pr-14 md:pr-0">
         <div className="flex items-center gap-2 truncate w-full">
             <FileText className="w-4 h-4 md:w-3.5 md:h-3.5 text-slate-400 dark:text-slate-500 shrink-0" />
             <span className={`text-sm md:text-xs truncate font-medium ${isTrash ? 'line-through text-slate-400' : ''}`}>{note.title || 'Untitled'}</span>
@@ -139,7 +139,7 @@ const NoteItem: React.FC<NoteItemProps> = ({
       </div>
       
       {/* Action Icons - Absolute Positioned to avoid taking up space when hidden */}
-      <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity bg-inherit">
+      <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity bg-inherit">
         {!isTrash ? (
             <>
                 <button
@@ -305,7 +305,7 @@ const FolderItem: React.FC<{
         </div>
         
         {/* Action Icons - Absolute Positioned */}
-        <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity bg-inherit">
+        <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity bg-inherit">
             <button
                 onClick={(e) => {
                     e.stopPropagation();
@@ -667,7 +667,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                                         <FolderIcon size={14} className="md:w-[12px] md:h-[12px]" />
                                         <span className="text-sm md:text-xs line-through truncate">{folder.name}</span>
                                     </div>
-                                    <div className="absolute right-1 top-1/2 -translate-y-1/2 flex gap-1 opacity-0 group-hover:opacity-100 bg-inherit">
+                                    <div className="absolute right-1 top-1/2 -translate-y-1/2 flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 bg-inherit">
                                         <button onClick={() => onRestoreFolder(folder.id)} title="Restore" className="p-0.5 hover:text-green-600"><RotateCcw size={14} className="md:w-[11px] md:h-[11px]"/></button>
                                         <button onClick={() => onPermanentDeleteFolder(folder.id)} title="Delete Forever" className="p-0.5 hover:text-red-600"><AlertTriangle size={14} className="md:w-[11px] md:h-[11px]"/></button>
                                     </div>

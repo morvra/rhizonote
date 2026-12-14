@@ -620,8 +620,13 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
       // active-line highlight) would linger. Track the visual viewport: when
       // it is back to full height on a narrow screen, the keyboard is closed.
       const vv = window.visualViewport;
+      // Baseline = tallest visual viewport seen (keyboard closed). Comparing
+      // against window.innerHeight fails on iOS, where innerHeight shrinks
+      // together with the keyboard.
+      let fullHeight = vv?.height ?? window.innerHeight;
       const updateKeyboardClass = () => {
-        const keyboardClosed = window.innerWidth < 768 && (!vv || vv.height > window.innerHeight * 0.85);
+        if (vv) fullHeight = Math.max(fullHeight, vv.height);
+        const keyboardClosed = window.innerWidth < 768 && (!vv || vv.height > fullHeight * 0.85);
         const wasClosed = view.dom.classList.contains('cm-keyboard-closed');
         view.dom.classList.toggle('cm-keyboard-closed', keyboardClosed);
         if (keyboardClosed !== wasClosed) {
@@ -632,9 +637,17 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
       vv?.addEventListener('resize', updateKeyboardClass);
       window.addEventListener('resize', updateKeyboardClass);
 
+      // Direct interaction means editing, whatever the viewport heuristics
+      // say: tapping the editor opens the keyboard on mobile.
+      const markEditing = () => view.dispatch({ effects: setEditingActive.of(true) });
+      view.dom.addEventListener('pointerdown', markEditing);
+      view.dom.addEventListener('keydown', markEditing);
+
       return () => {
         vv?.removeEventListener('resize', updateKeyboardClass);
         window.removeEventListener('resize', updateKeyboardClass);
+        view.dom.removeEventListener('pointerdown', markEditing);
+        view.dom.removeEventListener('keydown', markEditing);
         view.destroy();
         viewRef.current = null;
       };
