@@ -1,5 +1,5 @@
 import {
-  appendLineToNoteFile,
+  insertLineToNoteFile,
   buildNoteFile,
   expandDailyTemplate,
   formatDateTitle,
@@ -16,6 +16,9 @@ const DEFAULT_SETTINGS = {
   homePath: '/Home.md',
   dailyTemplate: DEFAULT_DAILY_TEMPLATE,
   defaultTarget: 'daily',
+  insertPosition: 'end',
+  insertHeading: '',
+  includePageLink: true,
 };
 
 const getSettings = async () => {
@@ -130,12 +133,12 @@ const uploadFile = async (path, content) => {
 
 // --- Append a memo ---
 
-const appendMemo = async (target, text) => {
+const appendMemo = async (target, text, pageLink = null) => {
   const trimmed = (text || '').trim();
-  if (!trimmed) throw new Error('Memo is empty.');
+  if (!trimmed && !pageLink?.url) throw new Error('Memo is empty.');
   const { settings } = await getSettings();
   const now = new Date();
-  const line = memoLine(trimmed, now);
+  const line = memoLine(trimmed, now, pageLink);
 
   let path;
   let title;
@@ -155,7 +158,7 @@ const appendMemo = async (target, text) => {
           title,
           `${target === 'daily' ? expandDailyTemplate(settings.dailyTemplate, now) : ''}${line}\n`,
         )
-      : appendLineToNoteFile(existing, line);
+      : insertLineToNoteFile(existing, line, settings.insertPosition, settings.insertHeading);
   await uploadFile(path, content);
   return { path, line };
 };
@@ -206,10 +209,14 @@ chrome.runtime.onInstalled.addListener(() => {
   });
 });
 
-chrome.contextMenus.onClicked.addListener(async (info) => {
+chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   const target = info.menuItemId === 'append-home' ? 'home' : 'daily';
   try {
-    await appendMemo(target, info.selectionText || '');
+    const { settings } = await getSettings();
+    const pageLink = settings.includePageLink && info.pageUrl
+      ? { title: tab?.title || info.pageUrl, url: info.pageUrl }
+      : null;
+    await appendMemo(target, info.selectionText || '', pageLink);
     await flashBadge('OK', '#16a34a');
   } catch (e) {
     console.error(e);
@@ -223,7 +230,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   (async () => {
     try {
       if (message.type === 'append') {
-        const result = await appendMemo(message.target, message.text);
+        const result = await appendMemo(message.target, message.text, message.pageLink || null);
         sendResponse({ ok: true, ...result });
       } else if (message.type === 'connect') {
         await connectDropbox();

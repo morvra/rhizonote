@@ -15,10 +15,12 @@
   #status.error { color: #dc2626; }
   #status.ok { color: #16a34a; }
   a { font-size: 12px; color: #64748b; }
+  .check { display: block; margin-top: 8px; font-size: 13px; color: #475569; }
 </style>
 </head>
 <body>
 <textarea id="memo" placeholder="メモ（Ctrl+Enterで送信）"></textarea>
+<label class="check"><input type="checkbox" id="pageLink" checked> ページリンクを追加</label>
 <div class="row">
   <select id="target">
     <option value="daily">デイリー</option>

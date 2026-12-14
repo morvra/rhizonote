@@ -15,7 +15,7 @@
       }
     }
   },
-  "description": "Append a HH:mm memo to today's Rhizonote daily note or Home.md via Dropbox, without opening Rhizonote.",
+  "description": "Append a - HH:mm memo (optionally with a page link) to today's Rhizonote daily note or Home.md via Dropbox, without opening Rhizonote.",
   "host_permissions": [
     "https://api.dropboxapi.com/*",
     "https://content.dropboxapi.com/*"
@@ -31,5 +31,5 @@
     "activeTab",
     "scripting"
   ],
-  "version": "0.1.0"
+  "version": "0.2.0"
 }

@@ -1,10 +1,12 @@
 # Rhizonote Memo (Chrome extension)
 
-Append a `HH:mm memo` line to today's Rhizonote daily note or `Home.md`
+Append a `- HH:mm memo` line to today's Rhizonote daily note or `Home.md`
 directly through the Dropbox API, without opening Rhizonote.
 
 - Toolbar popup (Alt+Shift+M): type a memo, pick デイリー / Home, send.
-  Selected text on the page is prefilled.
+  Selected text on the page is prefilled. A checkbox adds a Markdown link
+  to the current page (`- HH:mm memo [title](url)`); the default is set in
+  the options page and also applies to the context menus.
 - Right-click selected text: 「Rhizonoteデイリーに追記」/「Rhizonote Homeに追記」
   appends the selection immediately. The toolbar badge flashes OK / !.
 
@@ -30,6 +32,10 @@ template in the options page.
 
 - If Rhizonote has unsynced local edits to the same note, a later sync can
   conflict with an appended memo. Append after syncing when in doubt.
-- Settings (daily folder, Home path, template, default target) live in the
+- Insertion position is configurable in the options page: end of note,
+  top (right after the frontmatter), or directly under a named heading
+  line (falls back to the end when the heading is absent).
+- Settings (daily folder, Home path, template, default target, insertion
+  position, page-link default) live in the
   options page and are stored in `chrome.storage.local` together with the
   Dropbox refresh token.
