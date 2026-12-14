@@ -292,6 +292,7 @@ const NoteCard: React.FC<NoteCardProps> = ({ note, onLinkClick, direction = null
         ? null
         : (mentionTitle ? getMentionSnippet(note.content, mentionTitle) : null)
           ?? note.content.replace(/#/g, '').replace(/\[\[/g, '').replace(/\]\]/g, '');
+    const thumbnail = note.isGhost ? null : note.content.match(/!\[.*?\]\((.*?)\)/)?.[1] ?? null;
     return (
         <div
             className={`
@@ -302,18 +303,30 @@ const NoteCard: React.FC<NoteCardProps> = ({ note, onLinkClick, direction = null
             `}
             onClick={() => onLinkClick(note.title)}
         >
-            <h3 className={`font-bold mb-1 truncate text-[13px] leading-snug ${note.isGhost ? 'text-slate-600 dark:text-slate-400 italic' : 'text-slate-800 dark:text-slate-200'}`}>
-                {note.title}
-            </h3>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-3 mb-auto whitespace-pre-wrap leading-relaxed">
-                {note.isGhost
-                    ? <span className="opacity-50 italic">Click to create this note...</span>
-                    : snippet
-                }
-            </p>
+            <div className="flex gap-2 flex-1 min-h-0">
+                <div className={`flex flex-col flex-1 min-w-0 ${(direction === 'in' || direction === 'mutual') ? 'pb-4' : ''}`}>
+                    <h3 className={`font-bold mb-1 truncate text-[13px] leading-snug ${note.isGhost ? 'text-slate-600 dark:text-slate-400 italic' : 'text-slate-800 dark:text-slate-200'}`}>
+                        {note.title}
+                    </h3>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-3 mb-auto whitespace-pre-wrap leading-relaxed">
+                        {note.isGhost
+                            ? <span className="opacity-50 italic">Click to create this note...</span>
+                            : snippet
+                        }
+                    </p>
+                </div>
+                {thumbnail && (
+                    <img
+                        src={thumbnail}
+                        alt=""
+                        loading="lazy"
+                        className="w-16 h-16 shrink-0 rounded object-cover border border-gray-100 dark:border-slate-800"
+                    />
+                )}
+            </div>
             {(direction === 'in' || direction === 'mutual') && (
                 <span
-                    className="absolute bottom-1.5 right-1.5 text-slate-400 dark:text-slate-500"
+                    className="absolute bottom-1.5 left-1.5 text-slate-400 dark:text-slate-500"
                     title={direction === 'in' ? 'Backlink' : 'Mutual link'}
                 >
                     {direction === 'in' ? <ArrowDownLeft size={13} /> : <ArrowLeftRight size={13} />}
