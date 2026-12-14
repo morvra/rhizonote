@@ -351,6 +351,16 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
   const backdropRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [isMobile, setIsMobile] = useState(false);
+  const [isLgScreen, setIsLgScreen] = useState(false);
+  const [directExpanded, setDirectExpanded] = useState(false);
+  const [expandedHubs, setExpandedHubs] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const update = () => setIsLgScreen(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
   const [showInfo, setShowInfo] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
 
@@ -2002,7 +2012,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                         <div className="mb-6">
                             <h3 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-3">Direct References ({networkData.direct.length})</h3>
                             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                                {networkData.direct.map(({ note: n, direction }) => (
+                                {(directExpanded ? networkData.direct : networkData.direct.slice(0, (isLgScreen ? 4 : 2) * 3)).map(({ note: n, direction }) => (
                                     <NoteCard
                                         key={n.id}
                                         note={n}
@@ -2012,6 +2022,15 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                                     />
                                 ))}
                             </div>
+                            {networkData.direct.length > (isLgScreen ? 4 : 2) * 3 && (
+                                <button
+                                    type="button"
+                                    onClick={() => setDirectExpanded(prev => !prev)}
+                                    className="mt-2 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 underline"
+                                >
+                                    {directExpanded ? '折りたたむ' : `すべて表示（あと${networkData.direct.length - (isLgScreen ? 4 : 2) * 3}件）`}
+                                </button>
+                            )}
                         </div>
                     )}
 
@@ -2030,7 +2049,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                                             {hubTitle}
                                         </div>
                                         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                                            {connectedNotes.map(n => (
+                                            {(expandedHubs.has(hubTitle) ? connectedNotes : connectedNotes.slice(0, (isLgScreen ? 4 : 2) * 3)).map(n => (
                                                 <NoteCard 
                                                     key={n.id} 
                                                     note={n} 
@@ -2038,6 +2057,19 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                                                 />
                                             ))}
                                         </div>
+                                        {connectedNotes.length > (isLgScreen ? 4 : 2) * 3 && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setExpandedHubs(prev => {
+                                                    const next = new Set(prev);
+                                                    if (next.has(hubTitle)) next.delete(hubTitle); else next.add(hubTitle);
+                                                    return next;
+                                                })}
+                                                className="mt-2 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 underline"
+                                            >
+                                                {expandedHubs.has(hubTitle) ? '折りたたむ' : `すべて表示（あと${connectedNotes.length - (isLgScreen ? 4 : 2) * 3}件）`}
+                                            </button>
+                                        )}
                                     </div>
                                 ))}
                              </div>
