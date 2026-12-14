@@ -1368,6 +1368,11 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
             const newValue = value.slice(0, currentLineStart) + value.slice(start);
             pendingCursorRef.current = currentLineStart;
             updateContent(newValue);
+        } else if (start <= currentLineStart + fullPrefix.length) {
+            // Cursor at or before the marker: plain newline, no new marker.
+            const newValue = value.slice(0, start) + '\n' + value.slice(start);
+            pendingCursorRef.current = start + 1;
+            updateContent(newValue);
         } else {
             let nextPrefix = basePrefix;
             const numMatch = basePrefix.match(/^(\s*)(\d+)\.\s/);

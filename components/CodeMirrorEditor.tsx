@@ -463,6 +463,16 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
           });
           return true;
         }
+        // Cursor at or before the marker (e.g. line start): plain newline,
+        // no new marker — otherwise '- hoge' becomes '- - hoge'.
+        if (cursor <= line.from + fullPrefix.length) {
+          view.dispatch({
+            changes: { from: cursor, insert: '\n' },
+            selection: { anchor: cursor + 1 },
+            scrollIntoView: true,
+          });
+          return true;
+        }
         let nextPrefix = listMatch[0];
         const numMatch = listMatch[0].match(/^(\s*)(\d+)\.\s/);
         if (numMatch) nextPrefix = `${numMatch[1]}${parseInt(numMatch[2], 10) + 1}. `;
