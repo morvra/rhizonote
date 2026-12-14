@@ -2,6 +2,16 @@ import React, { useState, useRef } from 'react';
 import { Note, Folder, SortField, SortDirection } from '../types';
 import { FileText, Bookmark, Plus, Search, Trash2, Folder as FolderIcon, FolderOpen, ChevronRight, ChevronDown, Settings, Edit2, RotateCcw, AlertTriangle, X } from 'lucide-react';
 
+// HTML5 drag-and-drop is desktop-only; on touch it fights long-press.
+const canDrag = () =>
+  typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches;
+
+const noSelectStyle: React.CSSProperties = {
+  WebkitTouchCallout: 'none',
+  WebkitUserSelect: 'none',
+  userSelect: 'none',
+};
+
 interface SidebarProps {
   isOpen: boolean;
   isVisible: boolean;
@@ -15,6 +25,7 @@ interface SidebarProps {
   onDeleteNote: (id: string) => void;
   onDeleteFolder: (id: string) => void;
   onRenameFolder: (id: string) => void;
+  onRenameNote: (id: string) => void;
   onToggleBookmark: (id: string) => void;
   onReorderBookmark?: (draggedId: string, targetId: string) => void;
   onMoveNote: (noteId: string, folderId: string | null) => void;
@@ -45,6 +56,7 @@ interface NoteItemProps {
   searchSnippet?: string;
   folders?: Folder[];
   onMoveNote?: (noteId: string, folderId: string | null) => void;
+  onRenameNote?: (id: string) => void;
 }
 
 // Helper to generate snippet
@@ -82,7 +94,8 @@ const NoteItem: React.FC<NoteItemProps> = ({
   onPermanentDelete,
   searchSnippet,
   folders,
-  onMoveNote
+  onMoveNote,
+  onRenameNote
 }) => {
   const [isDragOver, setIsDragOver] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -153,12 +166,12 @@ const NoteItem: React.FC<NoteItemProps> = ({
 
   return (
     <div
-      draggable={!isTrash}
+      draggable={!isTrash && canDrag()}
       onDragStart={handleDragStart}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className={`group relative flex items-center px-2 py-2 md:py-1.5 ml-2 mb-px rounded-md cursor-pointer transition-colors ${
+      className={`group relative flex items-center px-2 py-2 md:py-1.5 ml-2 mb-px rounded-md cursor-pointer transition-colors select-none ${
         note.id === activeNoteId
           ? 'bg-indigo-100 dark:bg-indigo-600/20 text-indigo-700 dark:text-indigo-300 border-l-2 border-indigo-500'
           : 'text-slate-600 dark:text-slate-400 hover:bg-gray-200 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-200 border-l-2 border-transparent'
@@ -177,7 +190,7 @@ const NoteItem: React.FC<NoteItemProps> = ({
         setShowFolders(false);
         setMenuOpen(true);
       }}
-      style={{ WebkitTouchCallout: 'none' }}
+      style={noSelectStyle}
     >
       <div className="flex flex-col w-full overflow-hidden">
         <div className="flex items-center gap-2 truncate w-full">
@@ -261,6 +274,12 @@ const NoteItem: React.FC<NoteItemProps> = ({
                 </button>
                 <button
                   className="w-full text-left px-3 py-3 rounded-lg text-sm text-slate-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 flex items-center gap-3"
+                  onClick={() => { setMenuOpen(false); onRenameNote?.(note.id); }}
+                >
+                  <Edit2 size={16} /> リネーム
+                </button>
+                <button
+                  className="w-full text-left px-3 py-3 rounded-lg text-sm text-slate-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 flex items-center gap-3"
                   onClick={() => { onToggleBookmark(note.id); setMenuOpen(false); }}
                 >
                   <Bookmark size={16} fill={note.isBookmarked ? 'currentColor' : 'none'} />
@@ -322,8 +341,9 @@ const FolderItem: React.FC<{
   onCreateFolder: (parentId: string) => void;
   onDeleteFolder: (id: string) => void;
   onRenameFolder: (id: string) => void;
+  onRenameNote: (id: string) => void;
   onMoveNote: (noteId: string, folderId: string | null) => void;
-  onMoveFolder: (folderId: string, parentId: string) => void;
+  onMoveFolder: (folderId: string, parentId: string | null) => void;
   sortField: SortField;
   sortDirection: SortDirection;
   expandedFolderIds: string[];
@@ -339,6 +359,7 @@ const FolderItem: React.FC<{
   onCreateFolder, 
   onDeleteFolder, 
   onRenameFolder, 
+  onRenameNote, 
   onMoveNote, 
   onMoveFolder, 
   sortField,
@@ -348,6 +369,45 @@ const FolderItem: React.FC<{
 }) => {
   const isExpanded = expandedFolderIds.includes(folder.id);
   const [isDragOver, setIsDragOver] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [showMoveTargets, setShowMoveTargets] = useState(false);
+  const longPressTimer = useRef<number | null>(null);
+  const longPressFired = useRef(false);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+
+  const cancelLongPress = () => {
+    if (longPressTimer.current !== null) {
+      window.clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+  };
+  const startLongPress = (x: number, y: number) => {
+    touchStart.current = { x, y };
+    cancelLongPress();
+    longPressTimer.current = window.setTimeout(() => {
+      longPressFired.current = true;
+      setShowMoveTargets(false);
+      setMenuOpen(true);
+    }, 500);
+  };
+  const moveLongPress = (x: number, y: number) => {
+    if (!touchStart.current) return;
+    if (Math.hypot(x - touchStart.current.x, y - touchStart.current.y) > 10) cancelLongPress();
+  };
+  const descendantIds = (id: string): string[] =>
+    allFolders.filter(f => f.parentId === id).flatMap(f => [f.id, ...descendantIds(f.id)]);
+  const moveTargets = allFolders.filter(
+    f => f.id !== folder.id && !descendantIds(folder.id).includes(f.id)
+  );
+  const folderPath = (target: Folder): string => {
+    const names = [target.name];
+    let parent = allFolders.find(f => f.id === target.parentId);
+    while (parent) {
+      names.unshift(parent.name);
+      parent = allFolders.find(f => f.id === parent!.parentId);
+    }
+    return names.join(' / ');
+  };
 
   // Filter children
   const childFolders = allFolders.filter(f => f.parentId === folder.id);
@@ -395,19 +455,32 @@ const FolderItem: React.FC<{
   return (
     <div 
       className={`mb-px rounded transition-colors ${isDragOver ? 'bg-indigo-50 dark:bg-slate-800/50 ring-1 ring-indigo-500' : ''}`}
-      draggable
+      draggable={canDrag()}
       onDragStart={handleDragStart}
       onDrop={handleDrop}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
     >
       <div 
-        className={`group relative flex items-center px-2 py-2 md:py-1.5 rounded cursor-pointer text-slate-500 dark:text-slate-400 transition-colors ${
+        className={`group relative flex items-center px-2 py-2 md:py-1.5 rounded cursor-pointer select-none text-slate-500 dark:text-slate-400 transition-colors ${
           isDragOver 
             ? 'text-indigo-600 dark:text-indigo-200' 
             : 'hover:bg-gray-200 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-200'
         }`}
-        onClick={() => onToggleExpand(folder.id)}
+        onClick={() => {
+          if (longPressFired.current) { longPressFired.current = false; return; }
+          onToggleExpand(folder.id);
+        }}
+        onTouchStart={(e) => startLongPress(e.touches[0].clientX, e.touches[0].clientY)}
+        onTouchMove={(e) => moveLongPress(e.touches[0].clientX, e.touches[0].clientY)}
+        onTouchEnd={cancelLongPress}
+        onTouchCancel={cancelLongPress}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          setShowMoveTargets(false);
+          setMenuOpen(true);
+        }}
+        style={noSelectStyle}
       >
         <div className="flex items-center gap-1 font-semibold text-sm md:text-xs uppercase tracking-wide pointer-events-none w-full">
           {isExpanded 
@@ -461,6 +534,80 @@ const FolderItem: React.FC<{
         </div>
       </div>
       
+      {menuOpen && (
+        <div className="fixed inset-0 z-[80]" onClick={(e) => { e.stopPropagation(); setMenuOpen(false); }}>
+          <div className="absolute inset-0 bg-black/40" />
+          <div
+            className="absolute inset-x-0 bottom-0 bg-white dark:bg-slate-900 rounded-t-2xl p-4 pb-8 shadow-2xl max-h-[75vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="text-sm font-bold text-slate-800 dark:text-slate-100 truncate mb-3 px-1">{folder.name}</div>
+            {!showMoveTargets ? (
+              <div className="space-y-1">
+                <button
+                  className="w-full text-left px-3 py-3 rounded-lg text-sm text-slate-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 flex items-center gap-3"
+                  onClick={() => { setMenuOpen(false); onRenameFolder(folder.id); }}
+                >
+                  <Edit2 size={16} /> リネーム
+                </button>
+                <button
+                  className="w-full text-left px-3 py-3 rounded-lg text-sm text-slate-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 flex items-center gap-3"
+                  onClick={() => setShowMoveTargets(true)}
+                >
+                  <FolderIcon size={16} /> フォルダへ移動
+                </button>
+                <button
+                  className="w-full text-left px-3 py-3 rounded-lg text-sm text-slate-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 flex items-center gap-3"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onCreateFolder(folder.id);
+                    if (!isExpanded) onToggleExpand(folder.id);
+                  }}
+                >
+                  <Plus size={16} /> サブフォルダを作成
+                </button>
+                <button
+                  className="w-full text-left px-3 py-3 rounded-lg text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-3"
+                  onClick={() => { setMenuOpen(false); onDeleteFolder(folder.id); }}
+                >
+                  <Trash2 size={16} /> フォルダを削除
+                </button>
+                <button
+                  className="w-full text-center px-3 py-3 rounded-lg text-sm text-slate-500 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  キャンセル
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-1">
+                <button
+                  className="w-full text-left px-3 py-3 rounded-lg text-sm text-slate-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 flex items-center gap-3"
+                  onClick={() => { onMoveFolder(folder.id, null); setMenuOpen(false); }}
+                >
+                  <FolderIcon size={16} /> Root{!folder.parentId ? '（現在）' : ''}
+                </button>
+                {moveTargets.map(target => (
+                  <button
+                    key={target.id}
+                    className="w-full text-left px-3 py-3 rounded-lg text-sm text-slate-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 flex items-center gap-3"
+                    onClick={() => { onMoveFolder(folder.id, target.id); setMenuOpen(false); }}
+                  >
+                    <FolderIcon size={16} /> {folderPath(target)}{folder.parentId === target.id ? '（現在）' : ''}
+                  </button>
+                ))}
+                <button
+                  className="w-full text-center px-3 py-3 rounded-lg text-sm text-slate-500 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800"
+                  onClick={() => setShowMoveTargets(false)}
+                >
+                  戻る
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {isExpanded && (
         <div className="border-l border-gray-300 dark:border-slate-800 ml-2 pl-1 mt-0.5 min-h-[2px]">
           {sortedFolders.map(subFolder => (
@@ -476,6 +623,7 @@ const FolderItem: React.FC<{
                   onCreateFolder={onCreateFolder}
                   onDeleteFolder={onDeleteFolder}
                   onRenameFolder={onRenameFolder}
+                  onRenameNote={onRenameNote}
                   onMoveNote={onMoveNote}
                   onMoveFolder={onMoveFolder}
                   sortField={sortField}
@@ -494,6 +642,7 @@ const FolderItem: React.FC<{
                onDelete={onDeleteNote}
                folders={allFolders}
                onMoveNote={onMoveNote}
+               onRenameNote={onRenameNote}
              />
           ))}
           {sortedFolders.length === 0 && sortedNotes.length === 0 && (
@@ -534,6 +683,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   onDeleteNote,
   onDeleteFolder,
   onRenameFolder,
+  onRenameNote,
   onToggleBookmark,
   onReorderBookmark,
   onMoveNote,
@@ -692,6 +842,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                         onNoteDrop={onReorderBookmark}
                         folders={activeFolders}
                         onMoveNote={onMoveNote}
+                        onRenameNote={onRenameNote}
                     />
                 ))}
               </div>
@@ -721,6 +872,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                             searchSnippet={getSearchSnippet(note.content, cleanSearch)}
                             folders={activeFolders}
                             onMoveNote={onMoveNote}
+                            onRenameNote={onRenameNote}
                         />
                     ))}
                 </div>
@@ -740,6 +892,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                             onCreateFolder={onCreateFolder}
                             onDeleteFolder={onDeleteFolder}
                             onRenameFolder={onRenameFolder}
+                  onRenameNote={onRenameNote}
                             onMoveNote={onMoveNote}
                             onMoveFolder={onMoveFolder}
                             sortField={sortField}
@@ -761,6 +914,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                             onDelete={onDeleteNote}
                             folders={activeFolders}
                             onMoveNote={onMoveNote}
+                            onRenameNote={onRenameNote}
                         />
                     ))}
 

@@ -1089,6 +1089,22 @@ export default function App() {
       );
   };
 
+  const handleRenameNote = (id: string) => {
+    const note = notes.find(n => n.id === id);
+    if (!note) return;
+    setInputModal({
+        isOpen: true,
+        title: 'Rename Note',
+        value: note.title,
+        onConfirm: async (newName) => {
+            if (newName && newName !== note.title) {
+                await handleUpdateNote(id, { title: newName });
+            }
+            setInputModal({ isOpen: false, title: '', value: '', onConfirm: () => {} });
+        }
+    });
+  };
+
   const handleRenameFolder = (id: string) => {
     const folder = folders.find(f => f.id === id);
     if (!folder) return;
@@ -1781,6 +1797,7 @@ export default function App() {
         onDeleteNote={handleDeleteNote}
         onDeleteFolder={handleDeleteFolder}
         onRenameFolder={handleRenameFolder}
+        onRenameNote={handleRenameNote}
         onToggleBookmark={handleToggleBookmark}
         onReorderBookmark={handleReorderBookmark}
         onMoveNote={handleMoveNote}
