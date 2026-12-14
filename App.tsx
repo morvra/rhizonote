@@ -1998,7 +1998,7 @@ export default function App() {
       {/* Mobile Bottom Toolbar */}
       <div
         className="md:hidden fixed left-4 right-4 z-30 flex items-center justify-between gap-4 px-5 py-2.5 rounded-[28px] bg-white/70 dark:bg-slate-900/70 backdrop-blur-xl backdrop-saturate-150 border border-white/60 dark:border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.18)]"
-        style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)' }}
+        style={{ bottom: 'env(safe-area-inset-bottom, 0px)' }}
       >
         <div className="flex items-center gap-5 overflow-x-auto no-scrollbar mask-linear-fade">
             <button
