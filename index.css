@@ -240,3 +240,12 @@ body {
 .dark .cm-editor .cm-task-checkbox {
   color-scheme: dark;
 }
+
+/* iOS zooms the page when a focused input's font-size is under 16px.
+   On touch devices, raise small inputs to 16px so focusing search etc.
+   does not zoom. Larger inputs (title) keep their size. */
+@media (hover: none) and (pointer: coarse) {
+  input.text-sm, input.text-xs, textarea.text-sm, textarea.text-xs {
+    font-size: 16px;
+  }
+}
