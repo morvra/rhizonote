@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect, useLayoutEffect } from 'react';
 import { Note, SortField, SortDirection } from '../types';
 import { Search, X, Clock, Calendar, ArrowDownAz, ArrowUp, ArrowDown, Globe, Bookmark } from 'lucide-react';
+import { useDebouncedValue } from '../utils/useDebouncedValue';
 
 interface GridViewProps {
   notes: Note[];
@@ -91,6 +92,7 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
     }
   });
   const [search, setSearch] = useState<string>(typeof savedView.search === 'string' ? savedView.search : '');
+  const debouncedSearch = useDebouncedValue(search, 250);
   const [sortField, setSortField] = useState<SortField>(
     ['updated', 'created', 'name'].includes(savedView.sortField) ? savedView.sortField : 'updated'
   );
@@ -103,11 +105,11 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
 
   useEffect(() => {
     try {
-      localStorage.setItem('rhizonote_grid_view', JSON.stringify({ search, sortField, sortDirection, showPublishedOnly }));
+      localStorage.setItem('rhizonote_grid_view', JSON.stringify({ search: debouncedSearch, sortField, sortDirection, showPublishedOnly }));
     } catch {
       // storage unavailable; view state just won't persist
     }
-  }, [search, sortField, sortDirection, showPublishedOnly]);
+  }, [debouncedSearch, sortField, sortDirection, showPublishedOnly]);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // Header tap/click scrolls back to the top (event from App toolbar).
@@ -127,8 +129,8 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
     }
 
     // Filter by Search
-    if (search) {
-        const lowerQuery = search.toLowerCase();
+    if (debouncedSearch) {
+        const lowerQuery = debouncedSearch.toLowerCase();
         activeNotes = activeNotes.filter(n => 
             (n.title || '').toLowerCase().includes(lowerQuery) || 
             (n.content || '').toLowerCase().includes(lowerQuery)
@@ -148,7 +150,7 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
         
         return sortDirection === 'asc' ? result : -result;
     });
-  }, [notes, search, sortField, sortDirection, showPublishedOnly, showPublishFeature]);
+  }, [notes, debouncedSearch, sortField, sortDirection, showPublishedOnly, showPublishFeature]);
 
   // Bookmarked notes pin to the top, in bookmark order; the rest keep the
   // chosen sort. Pinned notes do not repeat in the main grid.

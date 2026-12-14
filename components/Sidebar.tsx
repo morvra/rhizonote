@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { Note, Folder, SortField, SortDirection } from '../types';
 import { FileText, Bookmark, Plus, Search, Trash2, Folder as FolderIcon, FolderOpen, ChevronRight, ChevronDown, Settings, Edit2, RotateCcw, AlertTriangle, X } from 'lucide-react';
+import { useDebouncedValue } from '../utils/useDebouncedValue';
 
 // HTML5 drag-and-drop is desktop-only; on touch it fights long-press.
 const canDrag = () =>
@@ -701,6 +702,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   onTitleClick
 }) => {
   const [search, setSearch] = React.useState('');
+  const debouncedSearch = useDebouncedValue(search, 250);
   const [trashOpen, setTrashOpen] = React.useState(false);
 
   // Split Active and Trashed
@@ -710,8 +712,8 @@ const Sidebar: React.FC<SidebarProps> = ({
   const trashedFolders = folders.filter(f => f.deletedAt);
 
   // Filter Logic handling 'is:published' command
-  const isPublishedFilter = search.includes('is:published');
-  const cleanSearch = search.replace('is:published', '').trim();
+  const isPublishedFilter = debouncedSearch.includes('is:published');
+  const cleanSearch = debouncedSearch.replace('is:published', '').trim();
 
   const filteredNotes = activeNotes.filter((n) => {
       // 1. Filter by published if command is present
@@ -730,7 +732,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     .sort((a, b) => (a.bookmarkOrder || 0) - (b.bookmarkOrder || 0));
   
   // Force search mode if typing text OR using the filter command
-  const isSearching = search.length > 0;
+  const isSearching = debouncedSearch.length > 0;
 
   const rootFolders = activeFolders.filter(f => f.parentId === null);
   const rootNotes = filteredNotes.filter(n => !n.folderId);
