@@ -1568,6 +1568,20 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                                     </button>
                                 )}
 
+                                {/* 公開ページを開く */}
+                                {showPublishFeature && note.isPublished && publishSiteUrl && (
+                                    <a
+                                        href={`${publishSiteUrl.replace(/\/+$/, '')}/${note.id}.html`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        onClick={() => setShowMobileMenu(false)}
+                                        className="flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-md w-full text-left"
+                                    >
+                                        <ExternalLink size={18} />
+                                        <span>Open Published Page</span>
+                                    </a>
+                                )}
+
                                 {/* 情報セクション (メニュー内に埋め込み) */}
                                 <div className="border-t border-gray-100 dark:border-slate-800 mt-1 pt-3 px-3 pb-2">
                                     <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-1">
