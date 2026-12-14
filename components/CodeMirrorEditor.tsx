@@ -638,15 +638,30 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
       window.addEventListener('resize', updateKeyboardClass);
 
       // Direct interaction means editing, whatever the viewport heuristics
-      // say: tapping the editor opens the keyboard on mobile.
+      // say: tapping the editor opens the keyboard on mobile. A scroll drag
+      // must not count, so only a short, near-stationary tap marks editing.
+      let tapStart: { x: number; y: number; t: number } | null = null;
+      const onPointerDown = (e: PointerEvent) => {
+        tapStart = { x: e.clientX, y: e.clientY, t: Date.now() };
+      };
+      const onPointerUp = (e: PointerEvent) => {
+        if (!tapStart) return;
+        const moved = Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y);
+        if (moved < 10 && Date.now() - tapStart.t < 500) {
+          view.dispatch({ effects: setEditingActive.of(true) });
+        }
+        tapStart = null;
+      };
       const markEditing = () => view.dispatch({ effects: setEditingActive.of(true) });
-      view.dom.addEventListener('pointerdown', markEditing);
+      view.dom.addEventListener('pointerdown', onPointerDown);
+      view.dom.addEventListener('pointerup', onPointerUp);
       view.dom.addEventListener('keydown', markEditing);
 
       return () => {
         vv?.removeEventListener('resize', updateKeyboardClass);
         window.removeEventListener('resize', updateKeyboardClass);
-        view.dom.removeEventListener('pointerdown', markEditing);
+        view.dom.removeEventListener('pointerdown', onPointerDown);
+        view.dom.removeEventListener('pointerup', onPointerUp);
         view.dom.removeEventListener('keydown', markEditing);
         view.destroy();
         viewRef.current = null;

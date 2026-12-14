@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { Note, Folder, SortField, SortDirection } from '../types';
 import { FileText, Bookmark, Plus, Search, Trash2, Folder as FolderIcon, FolderOpen, ChevronRight, ChevronDown, Settings, Edit2, RotateCcw, AlertTriangle, X } from 'lucide-react';
 
@@ -43,6 +43,8 @@ interface NoteItemProps {
   onRestore?: (id: string) => void;
   onPermanentDelete?: (id: string) => void;
   searchSnippet?: string;
+  folders?: Folder[];
+  onMoveNote?: (noteId: string, folderId: string | null) => void;
 }
 
 // Helper to generate snippet
@@ -78,9 +80,46 @@ const NoteItem: React.FC<NoteItemProps> = ({
   isTrash,
   onRestore,
   onPermanentDelete,
-  searchSnippet
+  searchSnippet,
+  folders,
+  onMoveNote
 }) => {
   const [isDragOver, setIsDragOver] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [showFolders, setShowFolders] = useState(false);
+  const longPressTimer = useRef<number | null>(null);
+  const longPressFired = useRef(false);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+
+  const cancelLongPress = () => {
+    if (longPressTimer.current !== null) {
+      window.clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+  };
+  const startLongPress = (x: number, y: number) => {
+    if (isTrash) return;
+    touchStart.current = { x, y };
+    cancelLongPress();
+    longPressTimer.current = window.setTimeout(() => {
+      longPressFired.current = true;
+      setShowFolders(false);
+      setMenuOpen(true);
+    }, 500);
+  };
+  const moveLongPress = (x: number, y: number) => {
+    if (!touchStart.current) return;
+    if (Math.hypot(x - touchStart.current.x, y - touchStart.current.y) > 10) cancelLongPress();
+  };
+  const folderPath = (folder: Folder): string => {
+    const names = [folder.name];
+    let parent = folders?.find(f => f.id === folder.parentId);
+    while (parent) {
+      names.unshift(parent.name);
+      parent = folders?.find(f => f.id === parent!.parentId);
+    }
+    return names.join(' / ');
+  };
 
   const handleDragStart = (e: React.DragEvent) => {
     e.stopPropagation(); // Prevent parent folder from being dragged
@@ -124,9 +163,23 @@ const NoteItem: React.FC<NoteItemProps> = ({
           ? 'bg-indigo-100 dark:bg-indigo-600/20 text-indigo-700 dark:text-indigo-300 border-l-2 border-indigo-500'
           : 'text-slate-600 dark:text-slate-400 hover:bg-gray-200 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-200 border-l-2 border-transparent'
       } ${isDragOver ? 'ring-2 ring-indigo-400 dark:ring-indigo-500' : ''}`}
-      onClick={() => !isTrash && onSelect(note.id)}
+      onClick={() => {
+        if (longPressFired.current) { longPressFired.current = false; return; }
+        if (!isTrash) onSelect(note.id);
+      }}
+      onTouchStart={(e) => startLongPress(e.touches[0].clientX, e.touches[0].clientY)}
+      onTouchMove={(e) => moveLongPress(e.touches[0].clientX, e.touches[0].clientY)}
+      onTouchEnd={cancelLongPress}
+      onTouchCancel={cancelLongPress}
+      onContextMenu={(e) => {
+        if (isTrash) return;
+        e.preventDefault();
+        setShowFolders(false);
+        setMenuOpen(true);
+      }}
+      style={{ WebkitTouchCallout: 'none' }}
     >
-      <div className="flex flex-col w-full overflow-hidden pr-14 md:pr-0">
+      <div className="flex flex-col w-full overflow-hidden">
         <div className="flex items-center gap-2 truncate w-full">
             <FileText className="w-4 h-4 md:w-3.5 md:h-3.5 text-slate-400 dark:text-slate-500 shrink-0" />
             <span className={`text-sm md:text-xs truncate font-medium ${isTrash ? 'line-through text-slate-400' : ''}`}>{note.title || 'Untitled'}</span>
@@ -139,7 +192,7 @@ const NoteItem: React.FC<NoteItemProps> = ({
       </div>
       
       {/* Action Icons - Absolute Positioned to avoid taking up space when hidden */}
-      <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity bg-inherit">
+      <div className="absolute right-1 top-1/2 -translate-y-1/2 hidden md:flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity bg-inherit">
         {!isTrash ? (
             <>
                 <button
@@ -190,6 +243,70 @@ const NoteItem: React.FC<NoteItemProps> = ({
             </>
         )}
       </div>
+      {menuOpen && !isTrash && (
+        <div className="fixed inset-0 z-[80]" onClick={(e) => { e.stopPropagation(); setMenuOpen(false); }}>
+          <div className="absolute inset-0 bg-black/40" />
+          <div
+            className="absolute inset-x-0 bottom-0 bg-white dark:bg-slate-900 rounded-t-2xl p-4 pb-8 shadow-2xl max-h-[75vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="text-sm font-bold text-slate-800 dark:text-slate-100 truncate mb-3 px-1">{note.title || 'Untitled'}</div>
+            {!showFolders ? (
+              <div className="space-y-1">
+                <button
+                  className="w-full text-left px-3 py-3 rounded-lg text-sm text-slate-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 flex items-center gap-3"
+                  onClick={() => setShowFolders(true)}
+                >
+                  <FolderIcon size={16} /> フォルダへ移動
+                </button>
+                <button
+                  className="w-full text-left px-3 py-3 rounded-lg text-sm text-slate-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 flex items-center gap-3"
+                  onClick={() => { onToggleBookmark(note.id); setMenuOpen(false); }}
+                >
+                  <Bookmark size={16} fill={note.isBookmarked ? 'currentColor' : 'none'} />
+                  {note.isBookmarked ? 'ブックマークを外す' : 'ブックマーク'}
+                </button>
+                <button
+                  className="w-full text-left px-3 py-3 rounded-lg text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-3"
+                  onClick={() => { onDelete(note.id); setMenuOpen(false); }}
+                >
+                  <Trash2 size={16} /> 削除
+                </button>
+                <button
+                  className="w-full text-center px-3 py-3 rounded-lg text-sm text-slate-500 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  キャンセル
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-1">
+                <button
+                  className="w-full text-left px-3 py-3 rounded-lg text-sm text-slate-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 flex items-center gap-3"
+                  onClick={() => { onMoveNote?.(note.id, null); setMenuOpen(false); }}
+                >
+                  <FolderIcon size={16} /> Root{!note.folderId ? '（現在）' : ''}
+                </button>
+                {(folders ?? []).map(folder => (
+                  <button
+                    key={folder.id}
+                    className="w-full text-left px-3 py-3 rounded-lg text-sm text-slate-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 flex items-center gap-3"
+                    onClick={() => { onMoveNote?.(note.id, folder.id); setMenuOpen(false); }}
+                  >
+                    <FolderIcon size={16} /> {folderPath(folder)}{note.folderId === folder.id ? '（現在）' : ''}
+                  </button>
+                ))}
+                <button
+                  className="w-full text-center px-3 py-3 rounded-lg text-sm text-slate-500 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800"
+                  onClick={() => setShowFolders(false)}
+                >
+                  戻る
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };
@@ -205,7 +322,7 @@ const FolderItem: React.FC<{
   onCreateFolder: (parentId: string) => void;
   onDeleteFolder: (id: string) => void;
   onRenameFolder: (id: string) => void;
-  onMoveNote: (noteId: string, folderId: string) => void;
+  onMoveNote: (noteId: string, folderId: string | null) => void;
   onMoveFolder: (folderId: string, parentId: string) => void;
   sortField: SortField;
   sortDirection: SortDirection;
@@ -305,7 +422,7 @@ const FolderItem: React.FC<{
         </div>
         
         {/* Action Icons - Absolute Positioned */}
-        <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity bg-inherit">
+        <div className="absolute right-1 top-1/2 -translate-y-1/2 hidden md:flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity bg-inherit">
             <button
                 onClick={(e) => {
                     e.stopPropagation();
@@ -375,6 +492,8 @@ const FolderItem: React.FC<{
                onSelect={onSelectNote}
                onToggleBookmark={onToggleBookmark}
                onDelete={onDeleteNote}
+               folders={allFolders}
+               onMoveNote={onMoveNote}
              />
           ))}
           {sortedFolders.length === 0 && sortedNotes.length === 0 && (
@@ -571,6 +690,8 @@ const Sidebar: React.FC<SidebarProps> = ({
                         onToggleBookmark={onToggleBookmark}
                         onDelete={onDeleteNote}
                         onNoteDrop={onReorderBookmark}
+                        folders={activeFolders}
+                        onMoveNote={onMoveNote}
                     />
                 ))}
               </div>
@@ -598,6 +719,8 @@ const Sidebar: React.FC<SidebarProps> = ({
                             onToggleBookmark={onToggleBookmark}
                             onDelete={onDeleteNote}
                             searchSnippet={getSearchSnippet(note.content, cleanSearch)}
+                            folders={activeFolders}
+                            onMoveNote={onMoveNote}
                         />
                     ))}
                 </div>
@@ -636,6 +759,8 @@ const Sidebar: React.FC<SidebarProps> = ({
                             onSelect={onSelectNote}
                             onToggleBookmark={onToggleBookmark}
                             onDelete={onDeleteNote}
+                            folders={activeFolders}
+                            onMoveNote={onMoveNote}
                         />
                     ))}
 
@@ -667,7 +792,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                                         <FolderIcon size={14} className="md:w-[12px] md:h-[12px]" />
                                         <span className="text-sm md:text-xs line-through truncate">{folder.name}</span>
                                     </div>
-                                    <div className="absolute right-1 top-1/2 -translate-y-1/2 flex gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 bg-inherit">
+                                    <div className="absolute right-1 top-1/2 -translate-y-1/2 hidden md:flex gap-1 opacity-0 group-hover:opacity-100 bg-inherit">
                                         <button onClick={() => onRestoreFolder(folder.id)} title="Restore" className="p-0.5 hover:text-green-600"><RotateCcw size={14} className="md:w-[11px] md:h-[11px]"/></button>
                                         <button onClick={() => onPermanentDeleteFolder(folder.id)} title="Delete Forever" className="p-0.5 hover:text-red-600"><AlertTriangle size={14} className="md:w-[11px] md:h-[11px]"/></button>
                                     </div>
