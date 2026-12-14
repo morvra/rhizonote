@@ -17,6 +17,21 @@ const generateId = () => Math.random().toString(36).substr(2, 9);
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 const VIEW_GRID = 'rhizonote_grid_view';
 
+// Hash routing: #/all for All Notes, #/note/<id> for a note.
+// The URL reflects the active pane. Note ids (not titles) are used so
+// renames don't break links; ids are stable across devices via frontmatter.
+const routeHashFor = (target: string | null): string =>
+    !target || target === VIEW_GRID ? '#/all' : `#/note/${encodeURIComponent(target)}`;
+
+const parseRouteHash = (hash: string): string | null => {
+    if (hash === '#/all' || hash === '#/') return VIEW_GRID;
+    const match = hash.match(/^#\/note\/(.+)$/);
+    if (match) {
+        try { return decodeURIComponent(match[1]); } catch { return match[1]; }
+    }
+    return null;
+};
+
 // Local Storage Keys
 const LS_KEY_NOTES = 'rhizonote_notes'; // Deprecated, used for migration
 const LS_KEY_FOLDERS = 'rhizonote_folders'; // Deprecated, used for migration
@@ -303,16 +318,21 @@ export default function App() {
   const isResizingSidebar = useRef(false);
   const isResizingSplit = useRef(false);
 
+  // A route in the URL wins over the saved pane state on load.
+  const initialRoute = parseRouteHash(window.location.hash);
+
   const [panes, setPanes] = useState<(string | null)[]>(() => {
+      if (initialRoute) return [initialRoute, null];
       const saved = localStorage.getItem(LS_KEY_PANES);
       return saved ? JSON.parse(saved) : [VIEW_GRID, null]; // Default to Grid View
-  }); 
+  });
   const [history, setHistory] = useState<PaneHistory[]>([
-      { stack: [VIEW_GRID], currentIndex: 0 },
+      { stack: [initialRoute ?? VIEW_GRID], currentIndex: 0 },
       { stack: [], currentIndex: -1 }
   ]);
 
   const [activePaneIndex, setActivePaneIndex] = useState<number>(() => {
+      if (initialRoute) return 0;
       const saved = localStorage.getItem(LS_KEY_ACTIVE_PANE);
       return saved ? parseInt(saved, 10) : 0;
   });
@@ -325,6 +345,78 @@ export default function App() {
   const [focusRequest, setFocusRequest] = useState<{ noteId: string; target: 'title' | 'body'; position?: 'start' | 'end'; seq: number } | null>(null);
 
   const activeNoteId = panes[activePaneIndex];
+
+  // --- Hash routing sync ---
+  // Set before a state change that should replace (not push) the URL entry,
+  // e.g. switching the active pane or falling back from a trashed note.
+  const hashReplaceNextRef = useRef(false);
+  const prevRouteRef = useRef<{ target: string | null; active: number } | null>(null);
+
+  useEffect(() => {
+      const target = panes[activePaneIndex];
+      const hash = routeHashFor(target);
+      const isFirst = prevRouteRef.current === null;
+      prevRouteRef.current = { target, active: activePaneIndex };
+      // Never clobber a legacy Dropbox token hash before auth handling reads it.
+      if (window.location.hash.includes('access_token=')) return;
+      if (window.location.hash === hash) {
+          hashReplaceNextRef.current = false;
+          return;
+      }
+      const replace = isFirst || hashReplaceNextRef.current;
+      hashReplaceNextRef.current = false;
+      if (replace) {
+          window.history.replaceState(null, '', hash);
+      } else {
+          window.history.pushState(null, '', hash);
+      }
+  }, [panes, activePaneIndex]);
+
+  // Browser back/forward (and manual hash edits) drive the active pane.
+  useEffect(() => {
+      const onHashChange = () => {
+          const target = parseRouteHash(window.location.hash);
+          if (!target || target === panes[activePaneIndex]) return;
+          setPanes(prev => {
+              const next = [...prev];
+              next[activePaneIndex] = target;
+              return next;
+          });
+          setHistory(prev => {
+              const next = [...prev];
+              const hist = next[activePaneIndex] ?? { stack: [], currentIndex: -1 };
+              if (hist.stack[hist.currentIndex - 1] === target) {
+                  next[activePaneIndex] = { ...hist, currentIndex: hist.currentIndex - 1 };
+              } else if (hist.stack[hist.currentIndex + 1] === target) {
+                  next[activePaneIndex] = { ...hist, currentIndex: hist.currentIndex + 1 };
+              } else if (hist.stack[hist.currentIndex] !== target) {
+                  const stack = hist.stack.slice(0, hist.currentIndex + 1);
+                  stack.push(target);
+                  next[activePaneIndex] = { stack, currentIndex: stack.length - 1 };
+              }
+              return next;
+          });
+          if (window.innerWidth < 768) setMobileMenuOpen(false);
+      };
+      window.addEventListener('hashchange', onHashChange);
+      return () => window.removeEventListener('hashchange', onHashChange);
+  }, [panes, activePaneIndex]);
+
+  // A trashed note must not stay open via its URL; fall back to All Notes.
+  // (A missing id is left alone: it may still arrive via Dropbox sync.)
+  useEffect(() => {
+      const target = panes[activePaneIndex];
+      if (!target || target === VIEW_GRID) return;
+      const note = notes.find(n => n.id === target);
+      if (note?.deletedAt) {
+          hashReplaceNextRef.current = true;
+          setPanes(prev => {
+              const next = [...prev];
+              next[activePaneIndex] = VIEW_GRID;
+              return next;
+          });
+      }
+  }, [notes, panes, activePaneIndex]);
 
   // Gesture State for Edge Swipe
   const touchStartRef = useRef<{ x: number, y: number } | null>(null);
@@ -476,7 +568,17 @@ export default function App() {
                   setSyncStatus('error');
                   setSyncMessage(`Login failed: ${e.message || 'Unknown error'}`);
               } finally {
-                  window.history.replaceState({}, document.title, window.location.pathname);
+                  // Restore the route that was open before the Dropbox
+                  // redirect dropped the hash.
+                  const returnHash = sessionStorage.getItem('rhizonote_return_hash');
+                  sessionStorage.removeItem('rhizonote_return_hash');
+                  if (returnHash) {
+                      // Go through hashchange so the pane follows the route.
+                      window.history.replaceState({}, document.title, window.location.pathname);
+                      window.location.hash = returnHash;
+                  } else {
+                      window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
+                  }
               }
               return;
           }
@@ -485,7 +587,7 @@ export default function App() {
           if (legacyToken) {
               setDropboxToken(legacyToken);
               localStorage.setItem(LS_KEY_DB_TOKEN, legacyToken);
-              window.location.hash = ''; 
+              window.history.replaceState({}, document.title, window.location.pathname + routeHashFor(panes[activePaneIndex]));
               setShowSettings(true); 
               setSyncStatus('success');
               setSyncMessage('Dropbox connected (Legacy)');
@@ -498,6 +600,10 @@ export default function App() {
 
   const handleConnectDropbox = async () => {
       try {
+        // The Dropbox redirect returns without the hash; remember the route.
+        if (parseRouteHash(window.location.hash)) {
+            sessionStorage.setItem('rhizonote_return_hash', window.location.hash);
+        }
         const url = await getDropboxAuthUrl();
         window.location.href = url;
       } catch (e) {
@@ -1286,6 +1392,8 @@ export default function App() {
   };
 
   const toggleSplitView = () => {
+    // Opening/closing a pane only re-points the URL; don't push history.
+    hashReplaceNextRef.current = true;
     if (panes[1] !== null) {
       setPanes([panes[0], null]);
       setActivePaneIndex(0);
@@ -1811,7 +1919,7 @@ export default function App() {
         <div className="flex-1 flex overflow-hidden relative">
           <div 
             className={`flex flex-col min-w-0 transition-colors duration-200 ${activePaneIndex === 0 ? 'ring-1 ring-inset ring-indigo-500/30 z-10' : ''}`}
-            onClick={() => setActivePaneIndex(0)}
+            onClick={() => { if (activePaneIndex !== 0) hashReplaceNextRef.current = true; setActivePaneIndex(0); }}
             style={{ flex: panes[1] !== null ? splitRatio : 1 }}
           >
             <div className="flex flex-col h-full pb-20 md:pb-0">
@@ -1829,7 +1937,7 @@ export default function App() {
           {panes[1] !== null && (
              <div 
                 className={`flex flex-col min-w-0 transition-colors duration-200 ${activePaneIndex === 1 ? 'ring-1 ring-inset ring-indigo-500/30 z-10' : ''}`}
-                onClick={() => setActivePaneIndex(1)}
+                onClick={() => { if (activePaneIndex !== 1) hashReplaceNextRef.current = true; setActivePaneIndex(1); }}
                 style={{ flex: 1 - splitRatio }}
              >
                 <div className="flex flex-col h-full pb-24 md:pb-0">
