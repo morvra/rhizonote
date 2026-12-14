@@ -6,7 +6,7 @@ const CodeMirrorEditor = React.lazy(() => import('./CodeMirrorEditor'));
 import { extractLinks, renderMarkdown } from '../utils/markdown';
 import { sanitizeNoteHtml } from '../utils/sanitize';
 import { cycleListMarker } from '../utils/editorTokens';
-import { Edit3, Eye, ExternalLink, RefreshCw, Bold, Italic, Strikethrough, Code, Link as LinkIcon, FilePlus, Link2, Info, AlertTriangle, Merge, Globe, Lock, MoreVertical, Trash2, Folder as FolderIcon, FolderOpen, ChevronDown } from 'lucide-react';
+import { Edit3, Eye, ExternalLink, RefreshCw, Bold, Italic, Strikethrough, Code, Link as LinkIcon, FilePlus, Link2, Info, AlertTriangle, Merge, Globe, Lock, MoreVertical, Trash2, Folder as FolderIcon, FolderOpen, ChevronDown, ArrowDownLeft, ArrowLeftRight } from 'lucide-react';
 
 // フォルダの階層構造をフラットなリスト（インデント情報付き）に変換するヘルパー
 const getFolderOptions = (folders: Folder[], parentId: string | null = null, depth = 0): { id: string | null, name: string, depth: number }[] => {
@@ -272,31 +272,53 @@ const Backdrop = React.memo(React.forwardRef<HTMLDivElement, BackdropProps>(({
     );
 }));
 
+type LinkDirection = 'out' | 'in' | 'mutual' | null;
+
 interface NoteCardProps {
   note: Note;
   onLinkClick: (t: string) => void;
+  direction?: LinkDirection; // 1hopのみ: out=無印 / in=バックリンク / mutual=相互。2hopはnull
+  mentionTitle?: string; // in/mutualの場合、このタイトルへの言及箇所をスニペットにする
 }
 
-const NoteCard: React.FC<NoteCardProps> = ({ note, onLinkClick }) => {
+const getMentionSnippet = (content: string, target: string) => {
+    const escaped = target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const match = content.match(new RegExp(`(.{0,40}\\[\\[${escaped}\\]\\].{0,40})`, 'i'));
+    return match ? match[1].replace(/\[\[(.*?)\]\]/g, '$1') : null;
+};
+
+const NoteCard: React.FC<NoteCardProps> = ({ note, onLinkClick, direction = null, mentionTitle }) => {
+    const snippet = note.isGhost
+        ? null
+        : (mentionTitle ? getMentionSnippet(note.content, mentionTitle) : null)
+          ?? note.content.replace(/#/g, '').replace(/\[\[/g, '').replace(/\]\]/g, '');
     return (
-        <div 
+        <div
             className={`
-                bg-white dark:bg-slate-900 border rounded-lg p-3 shadow-sm hover:shadow-md transition-shadow cursor-pointer flex flex-col min-h-24
-                ${note.isGhost 
-                    ? 'border-dashed border-slate-300 dark:border-slate-700 opacity-90' 
+                relative bg-white dark:bg-slate-900 border rounded-lg p-2.5 shadow-sm hover:shadow-md transition-shadow cursor-pointer flex flex-col min-h-20
+                ${note.isGhost
+                    ? 'border-dashed border-slate-300 dark:border-slate-700 opacity-90'
                     : 'border-gray-200 dark:border-slate-800'}
             `}
             onClick={() => onLinkClick(note.title)}
         >
-            <h3 className={`font-bold mb-1.5 truncate text-sm ${note.isGhost ? 'text-slate-600 dark:text-slate-400 italic' : 'text-slate-800 dark:text-slate-200'}`}>
+            <h3 className={`font-bold mb-1 truncate text-[13px] leading-snug ${note.isGhost ? 'text-slate-600 dark:text-slate-400 italic' : 'text-slate-800 dark:text-slate-200'}`}>
                 {note.title}
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-3 mb-auto whitespace-pre-wrap leading-relaxed">
-                {note.isGhost 
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-3 mb-auto whitespace-pre-wrap leading-relaxed">
+                {note.isGhost
                     ? <span className="opacity-50 italic">Click to create this note...</span>
-                    : note.content.replace(/#/g, '').replace(/\[\[/g, '').replace(/\]\]/g, '')
+                    : snippet
                 }
             </p>
+            {(direction === 'in' || direction === 'mutual') && (
+                <span
+                    className="absolute bottom-1.5 right-1.5 text-slate-400 dark:text-slate-500"
+                    title={direction === 'in' ? 'Backlink' : 'Mutual link'}
+                >
+                    {direction === 'in' ? <ArrowDownLeft size={13} /> : <ArrowLeftRight size={13} />}
+                </span>
+            )}
         </div>
     );
 };
@@ -574,7 +596,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
   }, [displayTitle, allNotes, note.id]);
 
   // Network/Graph Data calculation - Use derived variables (analysisContent)
-  const networkData = useMemo<{ direct: Note[]; hubs: Record<string, Note[]> }>(() => {
+  const networkData = useMemo<{ direct: { note: Note; direction: LinkDirection }[]; hubs: Record<string, Note[]> }>(() => {
       const activeAllNotes = allNotes.filter(n => !n.deletedAt);
       const currentTitle = analysisTitle;
       const currentId = note.id;
@@ -624,23 +646,29 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
       });
 
       // 2. Backlinks (using pre-calculated map)
-      const backlinkNotes = activeAllNotes
-          .filter(n => {
-              if (n.id === currentId) return false;
-              if (seenIds.has(n.id)) return false; // 既にOutgoingにあるなら除外
-              
-              // Use cached links map instead of running extractLinks
-              return getLinksFromMap(n).includes(currentTitle);
-          })
+      const backlinkAll = activeAllNotes.filter(n =>
+          n.id !== currentId && getLinksFromMap(n).includes(currentTitle)
+      );
+      const backlinkTitles = new Set(backlinkAll.map(n => n.title));
+      const backlinkNotes = backlinkAll
+          .filter(n => !seenIds.has(n.id)) // 既にOutgoingにあるものは相互としてそちらで出す
           .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
 
-      // 3. Direct References の完成
-      const sortedDirectNotes = [...outgoingNotes, ...backlinkNotes];
+      // 3. Direct References の完成（方向付き: out=無印 / in=バックリンク / mutual=相互）
+      const sortedDirectNotes = [
+          ...outgoingNotes.map(note => ({
+              note,
+              direction: (!note.isGhost && backlinkTitles.has(note.title) ? 'mutual' : 'out') as LinkDirection,
+          })),
+          ...backlinkNotes.map(note => ({ note, direction: 'in' as LinkDirection })),
+      ];
 
       // 4. Hubs (Related Via) の計算
       const hubs: Record<string, Note[]> = {};
 
-      sortedDirectNotes.forEach(neighbor => {
+      const directTitles = new Set(sortedDirectNotes.map(d => d.note.title));
+      const assignedTitles = new Set<string>();
+      sortedDirectNotes.forEach(({ note: neighbor }) => {
           const relatedNotes: Note[] = [];
 
           if (neighbor.isGhost) {
@@ -661,21 +689,8 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                   if (link === currentTitle) return; 
                   if (link === neighbor.title) return;
 
-                  let target = activeAllNotes.find(n => n.title === link);
-                  if (!target) {
-                       target = {
-                           id: `ghost-via-${neighbor.id}-${link}`,
-                           title: link,
-                           content: 'Missing Note',
-                           isGhost: true,
-                           folderId: null,
-                           updatedAt: Date.now(),
-                           createdAt: Date.now(),
-                           isBookmarked: false
-                       };
-                  }
-
-                  if (target.id !== currentId) {
+                  const target = activeAllNotes.find(n => n.title === link);
+                  if (target && target.id !== currentId) {
                       relatedNotes.push(target);
                   }
               });
@@ -691,10 +706,12 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
           }
 
           if (relatedNotes.length > 0) {
+              // Directと重なるもの・他グループに出たものは出さない（最初のグループだけ）
               const unique = relatedNotes
-                  .filter((n, i, self) => i === self.findIndex(s => s.title === n.title))
+                  .filter(n => !n.isGhost && !directTitles.has(n.title) && !assignedTitles.has(n.title))
+                  .filter((n, i, self) => i === self.findIndex(s2 => s2.title === n.title))
                   .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-              
+              unique.forEach(n => assignedTitles.add(n.title));
               if (unique.length > 0) {
                   hubs[neighbor.title] = unique;
               }
@@ -1949,18 +1966,20 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
 
             {/* Footer: Related Notes (Cosense-like Layout) */}
             {hasRelatedNotes && (
-                <div className="border-t border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-950/50 p-6 shrink-0 mt-auto">
+                <div className="border-t border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-950/50 p-4 lg:p-5 shrink-0 mt-auto">
                     
                     {/* 1. Direct References (Standard Grid) */}
                     {networkData.direct.length > 0 && (
-                        <div className="mb-8">
-                            <h3 className="text-sm font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-4">Direct References</h3>
-                            <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
-                                {networkData.direct.map(n => (
-                                    <NoteCard 
-                                        key={n.id} 
-                                        note={n} 
-                                        onLinkClick={onLinkClick} 
+                        <div className="mb-6">
+                            <h3 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-3">Direct References ({networkData.direct.length})</h3>
+                            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                                {networkData.direct.map(({ note: n, direction }) => (
+                                    <NoteCard
+                                        key={n.id}
+                                        note={n}
+                                        onLinkClick={onLinkClick}
+                                        direction={direction}
+                                        mentionTitle={direction === 'in' || direction === 'mutual' ? note.title : undefined}
                                     />
                                 ))}
                             </div>
@@ -1970,8 +1989,8 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                     {/* 2. Indirect (2-Hop) Links Grouped by Hub */}
                     {Object.keys(networkData.hubs).length > 0 && (
                         <div>
-                             <h3 className="text-sm font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-4">Related via...</h3>
-                             <div className="space-y-8">
+                             <h3 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-3">Related via...</h3>
+                             <div className="space-y-6">
                                 {(Object.entries(networkData.hubs) as [string, Note[]][]).map(([hubTitle, connectedNotes]) => (
                                     <div key={hubTitle} className="">
                                         <div 
@@ -1981,7 +2000,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                                             <Link2 size={14} className="text-indigo-400 dark:text-indigo-500" />
                                             {hubTitle}
                                         </div>
-                                        <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
+                                        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                                             {connectedNotes.map(n => (
                                                 <NoteCard 
                                                     key={n.id} 
