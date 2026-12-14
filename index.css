@@ -180,12 +180,18 @@
   border-color: #1e293b; /* slate-800 */
 }
 .cm-editor .cm-image-block {
-  display: block;
+  display: inline-block;
+  vertical-align: top;
   margin: 0;
   line-height: 0;
 }
 .cm-editor .cm-line.cm-image-line {
   line-height: 0;
+}
+/* CodeMirror appends a <br> after a line-ending widget; on an
+   image-only line that becomes a one-line gap below the image. */
+.cm-editor .cm-line.cm-image-line br {
+  display: none;
 }
 .cm-editor .cm-image-block img {
   display: block;
