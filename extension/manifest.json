@@ -11,7 +11,7 @@
     "_execute_action": {
       "description": "Open Rhizonote Memo",
       "suggested_key": {
-        "default": "Alt+Shift+M"
+        "default": "Alt+M"
       }
     }
   },
@@ -31,5 +31,5 @@
     "activeTab",
     "scripting"
   ],
-  "version": "0.2.1"
+  "version": "0.2.2"
 }

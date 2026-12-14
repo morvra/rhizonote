@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useLayoutEffect } from 'react';
 import { Note, SortField, SortDirection } from '../types';
 import { Search, X, Clock, Calendar, ArrowDownAz, ArrowUp, ArrowDown, Globe, Bookmark } from 'lucide-react';
 
@@ -26,6 +26,58 @@ const getSnippet = (content: string): string => {
     .replace(/\n+/g, ' ') // Flatten newlines
     .trim()
     .slice(0, 150);
+};
+
+const NoteCard: React.FC<{ note: Note; onSelect: () => void }> = ({ note, onSelect }) => {
+  const thumbnail = getThumbnail(note.content);
+  const snippet = getSnippet(note.content);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const [titleTwoLines, setTitleTwoLines] = useState(false);
+
+  // With a thumbnail, a two-line title leaves room for only one snippet
+  // line; measure the rendered title so it adapts to card width.
+  useLayoutEffect(() => {
+    const el = titleRef.current;
+    if (!el) return;
+    const measure = () => {
+      const lineHeight = parseFloat(getComputedStyle(el).lineHeight) || 21;
+      setTitleTwoLines(el.scrollHeight > lineHeight * 1.5);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [note.title]);
+
+  return (
+    <div
+        onClick={onSelect}
+        className="group bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl overflow-hidden cursor-pointer hover:shadow-lg hover:border-indigo-300 dark:hover:border-indigo-700 transition-all duration-200 flex flex-col h-[200px]"
+    >
+        <div className="p-3 flex flex-col flex-1 min-h-0 overflow-hidden">
+            <h3 ref={titleRef} className="font-bold text-slate-800 dark:text-slate-200 text-sm mb-2 line-clamp-2 leading-normal group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors break-words shrink-0">
+                {note.title || 'Untitled'}
+            </h3>
+            <p className={`text-xs text-slate-500 dark:text-slate-400 leading-relaxed break-words ${thumbnail ? (titleTwoLines ? 'line-clamp-1' : 'line-clamp-2') : 'line-clamp-6'}`}>
+                {snippet || <span className="italic opacity-50">No content</span>}
+            </p>
+        </div>
+        {thumbnail ? (
+             <div className="h-20 w-full bg-gray-100 dark:bg-slate-950 shrink-0 relative overflow-hidden mt-auto">
+                <img
+                    src={thumbnail}
+                    alt="thumbnail"
+                    className="w-full h-full object-cover opacity-90 group-hover:opacity-100 group-hover:scale-105 transition-all duration-500"
+                    loading="lazy"
+                    onError={(e) => {
+                        (e.target as HTMLImageElement).style.display = 'none';
+                        (e.target as HTMLImageElement).parentElement?.classList.add('hidden');
+                    }}
+                />
+             </div>
+        ) : null}
+    </div>
+  );
 };
 
 const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFeature = false }) => {
@@ -84,40 +136,9 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
     .sort((a, b) => (a.bookmarkOrder || 0) - (b.bookmarkOrder || 0));
   const restNotes = filteredNotes.filter(n => !n.isBookmarked);
 
-  const renderCard = (note: Note) => {
-    const thumbnail = getThumbnail(note.content);
-    const snippet = getSnippet(note.content);
-    return (
-        <div
-            key={note.id}
-            onClick={() => onSelectNote(note.id, search)}
-            className="group bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl overflow-hidden cursor-pointer hover:shadow-lg hover:border-indigo-300 dark:hover:border-indigo-700 transition-all duration-200 flex flex-col h-[200px]"
-        >
-            <div className="p-3 flex flex-col flex-1 min-h-0">
-                <h3 className="font-bold text-slate-800 dark:text-slate-200 text-sm mb-2 line-clamp-2 leading-normal group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors break-words">
-                    {note.title || 'Untitled'}
-                </h3>
-                <p className={`text-xs text-slate-500 dark:text-slate-400 leading-relaxed break-words ${thumbnail ? 'line-clamp-2' : 'line-clamp-6'}`}>
-                    {snippet || <span className="italic opacity-50">No content</span>}
-                </p>
-            </div>
-            {thumbnail ? (
-                 <div className="h-20 w-full bg-gray-100 dark:bg-slate-950 shrink-0 relative overflow-hidden mt-auto">
-                    <img
-                        src={thumbnail}
-                        alt="thumbnail"
-                        className="w-full h-full object-cover opacity-90 group-hover:opacity-100 group-hover:scale-105 transition-all duration-500"
-                        loading="lazy"
-                        onError={(e) => {
-                            (e.target as HTMLImageElement).style.display = 'none';
-                            (e.target as HTMLImageElement).parentElement?.classList.add('hidden');
-                        }}
-                    />
-                 </div>
-            ) : null}
-        </div>
-    );
-  };
+  const renderCard = (note: Note) => (
+    <NoteCard key={note.id} note={note} onSelect={() => onSelectNote(note.id, search)} />
+  );
 
   const SortButton = ({ field, icon: Icon, label }: { field: SortField, icon: any, label: string }) => (
       <button

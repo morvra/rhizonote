@@ -3,7 +3,7 @@
 Append a `- HH:mm memo` line to today's Rhizonote daily note or `Home.md`
 directly through the Dropbox API, without opening Rhizonote.
 
-- Toolbar popup (Alt+Shift+M): type a memo, pick デイリー / Home, send.
+- Toolbar popup (Alt+M): type a memo, pick デイリー / Home, send.
   Selected text on the page is prefilled. A checkbox adds a Markdown link
   to the current page (`- HH:mm memo [title](url)`); the default is set in
   the options page and also applies to the context menus.
