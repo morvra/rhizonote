@@ -265,7 +265,9 @@ export default function App() {
   }, []);
 
   const [dailyNoteFormat, setDailyNoteFormat] = useState(dailyPrefs.format || 'YYYY-MM-DD');
-  const [dailyNoteFolderId, setDailyNoteFolderId] = useState<string>(dailyPrefs.folderId || ''); 
+  // Default to the sample "Daily Notes" folder (f3) only when the user has
+  // never saved a preference; an explicitly saved '' (Root) is respected.
+  const [dailyNoteFolderId, setDailyNoteFolderId] = useState<string>(dailyPrefs.folderId === undefined ? 'f3' : dailyPrefs.folderId);
   const [dailyNoteTemplate, setDailyNoteTemplate] = useState(dailyPrefs.template || '# {{title}}\n\n<< [[{{date-1d:YYYY-MM-DD}}]] | [[{{date+1d:YYYY-MM-DD}}]] >>\n\n## Tasks\n- [ ] ');
 
   // Template Preferences
@@ -317,6 +319,10 @@ export default function App() {
   
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarVisible, setSidebarVisible] = useState(uiSettings.sidebarVisible ?? true);
+  // Edit/preview mode is per pane (not per Editor instance), so it survives
+  // note switches while Editor itself remounts per note.
+  const [paneModes, setPaneModes] = useState<('edit' | 'preview')[]>(['edit', 'edit']);
+  const [focusRequest, setFocusRequest] = useState<{ noteId: string; target: 'title' | 'body'; position?: 'start' | 'end'; seq: number } | null>(null);
 
   const activeNoteId = panes[activePaneIndex];
 
@@ -666,7 +672,8 @@ export default function App() {
       tasksFromDb.forEach(task => {
           const note = notesMap.get(task.noteId);
           // ノートが存在し、ゴミ箱に入っていない場合のみ表示
-          if (note && !note.deletedAt) {
+          // 本文が空のチェックボックス行（テンプレートのプレースホルダ等）は出さない
+          if (note && !note.deletedAt && task.content?.trim()) {
               // 未完了、または「最近完了した」タスクを表示
               const isRecentlyCompleted = recentlyCompletedTasks.has(`${task.noteId}-${task.lineIndex}`);
               if (!task.isChecked || isRecentlyCompleted) {
@@ -810,6 +817,23 @@ export default function App() {
     }
   };
 
+  // Open a just-created note ready to write in: edit mode + focus,
+  // instead of landing on a blank preview.
+  const openNoteForEditing = (id: string, target: 'title' | 'body', position?: 'start' | 'end') => {
+      setPaneModes(prev => {
+          const next = [...prev];
+          next[activePaneIndex] = 'edit';
+          return next;
+      });
+      const seq = Date.now();
+      setFocusRequest({ noteId: id, target, position, seq });
+      // Clear once consumed so returning to this note later doesn't refocus.
+      setTimeout(() => {
+          setFocusRequest(prev => (prev && prev.seq === seq ? null : prev));
+      }, 500);
+      openNote(id);
+  };
+
   const handleOpenGridView = () => {
       openNote(VIEW_GRID);
   };
@@ -840,9 +864,9 @@ export default function App() {
     await updateTasksForNote(newNote);
     
     addUnsyncedId(newNote.id);
-    
-    openNote(newNote.id);
-    setMobileMenuOpen(false); 
+
+    openNoteForEditing(newNote.id, 'title');
+    setMobileMenuOpen(false);
   };
 
   const handleCreateSpecificNote = async (title: string, content: string) => {
@@ -885,7 +909,7 @@ export default function App() {
         await db.notes.add(newNote);
         await updateTasksForNote(newNote);
         addUnsyncedId(newNote.id);
-        openNote(newNote.id);
+        openNoteForEditing(newNote.id, 'body', 'end');
     }
     setMobileMenuOpen(false);
   };
@@ -1198,7 +1222,7 @@ export default function App() {
           await db.notes.add(newNote);
           await updateTasksForNote(newNote);
           addUnsyncedId(newNote.id);
-          openNote(newNote.id);
+          openNoteForEditing(newNote.id, 'body');
       }
   };
 
@@ -1538,7 +1562,7 @@ export default function App() {
       window.dispatchEvent(new Event('rhizonote-scroll-top'));
   }; 
 
-  const renderPaneContent = (paneId: string | null, isActive: boolean) => {
+  const renderPaneContent = (paneId: string | null, isActive: boolean, paneIndex: number) => {
       if (paneId === VIEW_GRID) {
           return (
               <GridView 
@@ -1553,6 +1577,9 @@ export default function App() {
       if (note) {
           return (
             <Editor
+                // Remount per note so local/debounced state (incl. related
+                // notes) can never leak from the previously shown note.
+                key={`${paneIndex}-${note.id}`}
                 note={note}
                 allNotes={notes}
                 folders={folders} 
@@ -1566,6 +1593,13 @@ export default function App() {
                 highlightedLine={highlightedLine}
                 searchQuery={pendingSearchQuery?.noteId === paneId ? pendingSearchQuery.query : undefined}
                 showPublishFeature={showPublishFeature}
+                mode={paneModes[paneIndex]}
+                onModeChange={(mode) => setPaneModes(prev => {
+                    const next = [...prev];
+                    next[paneIndex] = mode;
+                    return next;
+                })}
+                focusRequest={focusRequest}
             />
           );
       }
@@ -1781,7 +1815,7 @@ export default function App() {
             style={{ flex: panes[1] !== null ? splitRatio : 1 }}
           >
             <div className="flex flex-col h-full pb-20 md:pb-0">
-                {renderPaneContent(panes[0], activePaneIndex === 0)}
+                {renderPaneContent(panes[0], activePaneIndex === 0, 0)}
             </div>
           </div>
 
@@ -1799,7 +1833,7 @@ export default function App() {
                 style={{ flex: 1 - splitRatio }}
              >
                 <div className="flex flex-col h-full pb-24 md:pb-0">
-                    {renderPaneContent(panes[1], activePaneIndex === 1)}
+                    {renderPaneContent(panes[1], activePaneIndex === 1, 1)}
                 </div>
              </div>
           )}

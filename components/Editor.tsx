@@ -39,6 +39,9 @@ interface EditorProps {
   highlightedLine?: { noteId: string; lineIndex: number } | null;
   searchQuery?: string;
   showPublishFeature?: boolean;
+  mode: 'edit' | 'preview';
+  onModeChange: (mode: 'edit' | 'preview') => void;
+  focusRequest?: { noteId: string; target: 'title' | 'body'; position?: 'start' | 'end'; seq: number } | null;
 }
 
 // Helper to extract [[links]] from content, ignoring code blocks
@@ -477,7 +480,7 @@ const renderMarkdown = (content: string, existingTitles?: Set<string>) => {
             continue;
         }
         if (line.startsWith('### ')) {
-            html += `<h3 class="text-xl font-bold mb-2 mt-4 text-slate-800 dark:text-slate-100">$${parseInline(line.slice(4), existingTitles)}</h3>`;
+            html += `<h3 class="text-xl font-bold mb-2 mt-4 text-slate-800 dark:text-slate-100">${parseInline(line.slice(4), existingTitles)}</h3>`;
             continue;
         }
         
@@ -536,9 +539,14 @@ const renderMarkdown = (content: string, existingTitles?: Set<string>) => {
     return { __html: html };
 };
 
-const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLinkClick, onRefactorLinks, onCreateNoteWithContent, onMergeNotes, fontSize, isActive = true, highlightedLine, searchQuery, showPublishFeature = false }) => {
-  const [mode, setMode] = useState<'edit' | 'preview'>('edit');
+const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLinkClick, onRefactorLinks, onCreateNoteWithContent, onMergeNotes, fontSize, isActive = true, highlightedLine, searchQuery, showPublishFeature = false, mode, onModeChange, focusRequest }) => {
+  // Mode lives in App (per pane) so it survives note switches, while this
+  // component remounts per note (keyed in App) to avoid stale local state.
+  const setMode = (next: 'edit' | 'preview' | ((prev: 'edit' | 'preview') => 'edit' | 'preview')) => {
+      onModeChange(typeof next === 'function' ? next(mode) : next);
+  };
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const titleRef = useRef<HTMLTextAreaElement | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -974,6 +982,23 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
   useEffect(() => {
     if (mode === 'edit' && textareaRef.current && isActive) textareaRef.current.focus();
   }, [mode, isActive]);
+
+  // Explicit focus request from App (new note / ghost / daily note creation).
+  // Runs after the generic focus effects above so it wins.
+  useEffect(() => {
+    if (!focusRequest || focusRequest.noteId !== note.id || !isActive) return;
+    const timer = setTimeout(() => {
+        if (focusRequest.target === 'title') {
+            titleRef.current?.focus();
+            titleRef.current?.setSelectionRange(titleRef.current.value.length, titleRef.current.value.length);
+        } else if (textareaRef.current) {
+            textareaRef.current.focus();
+            const pos = focusRequest.position === 'end' ? textareaRef.current.value.length : 0;
+            textareaRef.current.setSelectionRange(pos, pos);
+        }
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [focusRequest, note.id, isActive]);
 
   useEffect(() => {
     if (highlightedLine && highlightedLine.noteId === note.id) {
@@ -1649,6 +1674,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
 
                 onBlur={saveNow}
                 ref={(el) => {
+                    titleRef.current = el;
                     if (el) {
                         el.style.height = 'auto';
                         el.style.height = el.scrollHeight + 'px';
@@ -1656,7 +1682,14 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                 }}
                 rows={1}
                 onKeyDown={(e) => {
-                    if (e.key === 'Enter') e.preventDefault();
+                    if (e.key === 'Enter' && !isComposingRef.current && !e.nativeEvent.isComposing) {
+                        e.preventDefault();
+                        // Confirm the title immediately (sidebar reflects it now)
+                        // and move on to the body.
+                        saveNow();
+                        if (mode !== 'edit') setMode('edit');
+                        setTimeout(() => textareaRef.current?.focus(), 0);
+                    }
                 }}
                 className="bg-transparent text-xl font-bold text-slate-800 dark:text-slate-200 focus:outline-none w-full mr-4 placeholder-slate-400 dark:placeholder-slate-600 resize-none overflow-hidden"
                 placeholder="Note Title"

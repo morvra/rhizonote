@@ -224,7 +224,7 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose, comman
         
         <div className="bg-gray-50 dark:bg-slate-950 px-4 py-2 border-t border-gray-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 shrink-0">
              <span>
-                <span className="font-semibold">{flatList.length}</span> results
+                <span className="font-semibold">{flatList.length}</span>{' results'}
              </span>
              <div className="flex gap-4">
                  <span className="flex items-center gap-1"><ArrowRight className="w-3 h-3 rotate-[-90deg]"/> <ArrowRight className="w-3 h-3 rotate-90deg"/> Navigate</span>

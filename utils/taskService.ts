@@ -4,22 +4,17 @@ import { db } from '../db';
 import { Note, TaskItem } from '../types';
 
 /**
- * ノートのコンテンツからタスクを抽出し、DBのtasksテーブルを更新する
+ * ノート本文からタスクを抽出する。
+ * 本文が空のチェックボックス行（テンプレートのプレースホルダ等）は
+ * タスクとして扱わない。
  */
-export const updateTasksForNote = async (note: Note) => {
-  // ゴミ箱にあるノートのタスクは削除する
-  if (note.deletedAt) {
-    await db.tasks.where('noteId').equals(note.id).delete();
-    return;
-  }
-
-  const lines = note.content.split('\n');
+const extractTasks = (note: Note): TaskItem[] => {
   const tasks: TaskItem[] = [];
 
-  lines.forEach((line, index) => {
+  note.content.split('\n').forEach((line, index) => {
     // タスク行のマッチング (インデント、マーカー、内容)
     const match = line.match(/^(\s*)(-\s\[([ x])\]\s)(.*)/);
-    if (match) {
+    if (match && match[4].trim()) {
       tasks.push({
         noteId: note.id,
         lineIndex: index,
@@ -30,11 +25,26 @@ export const updateTasksForNote = async (note: Note) => {
     }
   });
 
+  return tasks;
+};
+
+/**
+ * ノートのコンテンツからタスクを抽出し、DBのtasksテーブルを更新する
+ */
+export const updateTasksForNote = async (note: Note) => {
+  // ゴミ箱にあるノートのタスクは削除する
+  if (note.deletedAt) {
+    await db.tasks.where('noteId').equals(note.id).delete();
+    return;
+  }
+
+  const tasks = extractTasks(note);
+
   // トランザクションで「既存の削除」と「新規追加」を一括実行
   await db.transaction('rw', db.tasks, async () => {
     // このノートに関連する古いタスクインデックスを削除
     await db.tasks.where('noteId').equals(note.id).delete();
-    
+
     // 新しいタスクを一括登録
     if (tasks.length > 0) {
       await db.tasks.bulkPut(tasks);
@@ -50,22 +60,7 @@ export const reindexAllTasks = async (notes: Note[]) => {
     await db.tasks.clear();
     for (const note of notes) {
       if (!note.deletedAt) {
-         // ここでループ内でupdateTasksForNoteのロジックを展開して呼ぶか、
-         // 簡単のために個別に処理する（件数が多い場合は最適化が必要）
-         const lines = note.content.split('\n');
-         const tasks: TaskItem[] = [];
-         lines.forEach((line, index) => {
-            const match = line.match(/^(\s*)(-\s\[([ x])\]\s)(.*)/);
-            if (match) {
-                tasks.push({
-                    noteId: note.id,
-                    lineIndex: index,
-                    isChecked: match[3] === 'x',
-                    content: match[4].trim(),
-                    rawContent: line
-                });
-            }
-         });
+         const tasks = extractTasks(note);
          if (tasks.length > 0) await db.tasks.bulkPut(tasks);
       }
     }
