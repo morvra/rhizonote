@@ -6,7 +6,7 @@ import GridView from './components/GridView';
 import CommandPalette, { CommandItem } from './components/CommandPalette';
 import { Note, Folder, SortField, SortDirection, Theme } from './types';
 import { INITIAL_NOTES, INITIAL_FOLDERS } from './constants';
-import { Columns, Minimize2, Menu, ChevronLeft, ChevronRight, X, Moon, Sun, Monitor, Type, PanelLeft, Calendar, Plus, Keyboard, CheckSquare, Cloud, RefreshCw, LogOut, FileText, Clock, ArrowDownAz, ArrowUp, ArrowDown, Check, AlertCircle, Shuffle, Eye, Bookmark, Terminal, Download, Trash, FileJson, LayoutTemplate, Command, LayoutGrid, Globe, Edit3 } from 'lucide-react';
+import { Columns, Minimize2, Menu, ChevronLeft, ChevronRight, X, Moon, Sun, Monitor, Type, PanelLeft, Calendar, Plus, Keyboard, CheckSquare, RefreshCw, LogOut, FileText, Clock, ArrowDownAz, ArrowUp, ArrowDown, Check, AlertCircle, Shuffle, Eye, Bookmark, Terminal, Download, Trash, FileJson, LayoutTemplate, Command, LayoutGrid, Globe, Edit3 } from 'lucide-react';
 import { getDropboxAuthUrl, parseAuthTokenFromUrl, syncDropboxData, getNotePath, getFolderPath, RenameOperation, exchangeCodeForToken } from './utils/dropboxService';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
@@ -1926,7 +1926,7 @@ export default function App() {
                         ) : syncStatus === 'error' ? (
                             <AlertCircle size={18} />
                         ) : (
-                            <Cloud size={18} />
+                            <RefreshCw size={18} />
                         )}
                     </button>
                 </div>
@@ -2296,7 +2296,7 @@ export default function App() {
 
                 <div className="space-y-3 pt-4 border-t border-gray-200 dark:border-slate-800">
                     <div className="flex items-center gap-2 text-sm font-semibold text-gray-700 dark:text-slate-300">
-                        <Cloud size={16} />
+                        <RefreshCw size={16} className={syncStatus === 'syncing' ? 'animate-spin' : ''} />
                         <span>Dropbox Sync</span>
                     </div>
                     <div className="bg-gray-100 dark:bg-slate-950 p-3 rounded-lg space-y-3">
@@ -2305,7 +2305,7 @@ export default function App() {
                                 onClick={handleConnectDropbox}
                                 className="w-full py-2 bg-[#0061FE] hover:bg-[#0057e5] text-white rounded-md font-medium text-sm flex items-center justify-center gap-2 transition-colors"
                             >
-                                <Cloud size={16} /> Connect Dropbox
+                                <RefreshCw size={16} /> Connect Dropbox
                             </button>
                         ) : (
                             <>
@@ -2392,9 +2392,18 @@ export default function App() {
                      <ShortcutRow keys={['Alt', 'R']} description="Open Random Note" />
                      <ShortcutRow keys={['Ctrl', '[']} description="Go Back" />
                      <ShortcutRow keys={['Ctrl', ']']} description="Go Forward" />
-                     <ShortcutRow keys={['Ctrl', 'Shift', 'E']} description="Extract Selection" />
-                     <ShortcutRow keys={['[[']} description="Trigger Link Autocomplete" />
+                     <ShortcutRow keys={['Ctrl', 'K']} description="Open Command Palette" />
+                     <ShortcutRow keys={['Alt', '←']} description="Go Back" />
+                     <ShortcutRow keys={['Alt', '→']} description="Go Forward" />
+                     <ShortcutRow keys={['Ctrl', 'B']} description="Bold Selection" />
+                     <ShortcutRow keys={['Ctrl', 'I']} description="Italic Selection" />
                      <ShortcutRow keys={['Ctrl', '[']} description="Wrap Selection in WikiLink" />
+                     <ShortcutRow keys={['Ctrl', 'Shift', 'E']} description="Extract Selection to New Note" />
+                     <ShortcutRow keys={['Ctrl', 'Shift', 'C']} description="Cycle List / Checkbox / Done" />
+                     <ShortcutRow keys={['Ctrl', '↑']} description="Move Line Up" />
+                     <ShortcutRow keys={['Ctrl', '↓']} description="Move Line Down" />
+                     <ShortcutRow keys={['Tab']} description="Indent (Shift+Tab to Outdent)" />
+                     <ShortcutRow keys={['[[']} description="Trigger Link Autocomplete" />
                 </div>
            </div>
         </div>

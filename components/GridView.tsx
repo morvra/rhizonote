@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { Note, SortField, SortDirection } from '../types';
 import { Search, X, Clock, Calendar, ArrowDownAz, ArrowUp, ArrowDown, Globe } from 'lucide-react';
 
@@ -35,6 +35,14 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
   
   // 公開済みのみ表示するトグル用ステート
   const [showPublishedOnly, setShowPublishedOnly] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Header tap/click scrolls back to the top (event from App toolbar).
+  useEffect(() => {
+    const handleScrollTop = () => scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    window.addEventListener('rhizonote-scroll-top', handleScrollTop);
+    return () => window.removeEventListener('rhizonote-scroll-top', handleScrollTop);
+  }, []);
 
   const filteredNotes = useMemo(() => {
     // Active notes only
@@ -154,7 +162,7 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
             </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className="flex-1 overflow-y-auto p-6" ref={scrollRef}>
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 max-w-7xl mx-auto">
                 {filteredNotes.map(note => {
                     const thumbnail = getThumbnail(note.content);

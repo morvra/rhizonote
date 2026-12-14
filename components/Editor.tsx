@@ -752,6 +752,17 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
     return candidates;
   }, [allNotes]);
 
+  // Header tap/click scrolls the active editor to the top (event from App toolbar).
+  useEffect(() => {
+    const handleScrollTop = () => {
+        if (isActive && scrollContainerRef.current) {
+            scrollContainerRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+    };
+    window.addEventListener('rhizonote-scroll-top', handleScrollTop);
+    return () => window.removeEventListener('rhizonote-scroll-top', handleScrollTop);
+  }, [isActive]);
+
   useEffect(() => {
       if (scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0;
       if (textareaRef.current) {
