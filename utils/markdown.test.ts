@@ -40,6 +40,12 @@ describe('parseInline', () => {
       'href="https://example.com"',
     );
     expect(parseInline('![alt](https://example.com/a.png)')).toContain('<img');
+    const linked = parseInline(
+      '[![動画タイトル](https://img.youtube.com/vi/abc/hqdefault.jpg)](https://youtube.com/watch?v=abc)',
+    );
+    expect(linked).toContain('<a href="https://youtube.com/watch?v=abc"');
+    expect(linked).toContain('<img src="https://img.youtube.com/vi/abc/hqdefault.jpg"');
+    expect(linked).not.toContain('__PH_');
     expect(parseInline('see https://example.com/x')).toContain(
       '<a href="https://example.com/x"',
     );

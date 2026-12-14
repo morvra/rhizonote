@@ -39,6 +39,9 @@ export const parseInline = (text: string, existingTitles?: Set<string>) => {
         .replace(/`([^`]+)`/g, (_match, code) => {
              return addPlaceholder(`<code class="bg-gray-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-sm font-mono text-indigo-600 dark:text-indigo-400">${escapeHtml(code)}</code>`);
         })
+        .replace(/\[!\[([^\]]*)\]\(([^)]+)\)\]\(([^)]+)\)/g, (_match, alt, src, href) => {
+            return addPlaceholder(`<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" class="max-w-full rounded-lg border border-gray-200 dark:border-slate-800 align-top" /></a>`);
+        })
         .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_match, alt, src) => {
             return addPlaceholder(`<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" class="max-w-full rounded-lg border border-gray-200 dark:border-slate-800 align-top" />`);
         })
@@ -55,9 +58,14 @@ export const parseInline = (text: string, existingTitles?: Set<string>) => {
         })
         .replace(/(https?:\/\/[^\s)]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer" class="text-blue-600 dark:text-blue-400 hover:underline">$1</a>');
 
-    placeholders.forEach((content, i) => {
-        processed = processed.replace(`__PH_${i}__`, content);
-    });
+    // プレースホルダ同士が入れ子になる場合（リンク付き画像など）があるため、
+    // 残らなくなるまで繰り返し展開する
+    for (let round = 0; round <= placeholders.length; round++) {
+        if (!/__PH_\d+__/.test(processed)) break;
+        placeholders.forEach((content, i) => {
+            processed = processed.replace(`__PH_${i}__`, content);
+        });
+    }
 
     return processed;
 };
