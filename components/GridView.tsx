@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { Note, SortField, SortDirection } from '../types';
-import { Search, X, Clock, Calendar, ArrowDownAz, ArrowUp, ArrowDown, Globe } from 'lucide-react';
+import { Search, X, Clock, Calendar, ArrowDownAz, ArrowUp, ArrowDown, Globe, Pin } from 'lucide-react';
 
 interface GridViewProps {
   notes: Note[];
@@ -76,6 +76,49 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
         return sortDirection === 'asc' ? result : -result;
     });
   }, [notes, search, sortField, sortDirection, showPublishedOnly, showPublishFeature]);
+
+  // Bookmarked notes pin to the top, in bookmark order; the rest keep the
+  // chosen sort. Pinned notes do not repeat in the main grid.
+  const pinnedNotes = filteredNotes
+    .filter(n => n.isBookmarked)
+    .sort((a, b) => (a.bookmarkOrder || 0) - (b.bookmarkOrder || 0));
+  const restNotes = filteredNotes.filter(n => !n.isBookmarked);
+
+  const renderCard = (note: Note) => {
+    const thumbnail = getThumbnail(note.content);
+    const snippet = getSnippet(note.content);
+    return (
+        <div
+            key={note.id}
+            onClick={() => onSelectNote(note.id, search)}
+            className="group bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl overflow-hidden cursor-pointer hover:shadow-lg hover:border-indigo-300 dark:hover:border-indigo-700 transition-all duration-200 flex flex-col h-[200px]"
+        >
+            {thumbnail ? (
+                 <div className="h-20 w-full bg-gray-100 dark:bg-slate-950 shrink-0 relative overflow-hidden">
+                    <img
+                        src={thumbnail}
+                        alt="thumbnail"
+                        className="w-full h-full object-cover opacity-90 group-hover:opacity-100 group-hover:scale-105 transition-all duration-500"
+                        loading="lazy"
+                        onError={(e) => {
+                            (e.target as HTMLImageElement).style.display = 'none';
+                            (e.target as HTMLImageElement).parentElement?.classList.add('hidden');
+                        }}
+                    />
+                 </div>
+            ) : null}
+
+            <div className="p-3 flex flex-col flex-1 min-h-0">
+                <h3 className="font-bold text-slate-800 dark:text-slate-200 text-sm mb-2 line-clamp-2 leading-normal group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors break-words">
+                    {note.title || 'Untitled'}
+                </h3>
+                <p className={`text-xs text-slate-500 dark:text-slate-400 leading-relaxed break-words ${thumbnail ? 'line-clamp-2' : 'line-clamp-6'}`}>
+                    {snippet || <span className="italic opacity-50">No content</span>}
+                </p>
+            </div>
+        </div>
+    );
+  };
 
   const SortButton = ({ field, icon: Icon, label }: { field: SortField, icon: any, label: string }) => (
       <button
@@ -163,43 +206,18 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
         </div>
 
         <div className="flex-1 overflow-y-auto p-6 pb-28 md:pb-6" ref={scrollRef}>
+            {pinnedNotes.length > 0 && (
+                <div className="max-w-7xl mx-auto mb-8">
+                    <h3 className="flex items-center gap-1.5 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-3">
+                        <Pin size={13} /> Pinned
+                    </h3>
+                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                        {pinnedNotes.map(renderCard)}
+                    </div>
+                </div>
+            )}
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 max-w-7xl mx-auto">
-                {filteredNotes.map(note => {
-                    const thumbnail = getThumbnail(note.content);
-                    const snippet = getSnippet(note.content);
-                    
-                    return (
-                        <div 
-                            key={note.id}
-                            onClick={() => onSelectNote(note.id, search)}
-                            className="group bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl overflow-hidden cursor-pointer hover:shadow-lg hover:border-indigo-300 dark:hover:border-indigo-700 transition-all duration-200 flex flex-col h-[200px]"
-                        >
-                            {thumbnail ? (
-                                 <div className="h-20 w-full bg-gray-100 dark:bg-slate-950 shrink-0 relative overflow-hidden">
-                                    <img 
-                                        src={thumbnail} 
-                                        alt="thumbnail" 
-                                        className="w-full h-full object-cover opacity-90 group-hover:opacity-100 group-hover:scale-105 transition-all duration-500"
-                                        loading="lazy"
-                                        onError={(e) => {
-                                            (e.target as HTMLImageElement).style.display = 'none';
-                                            (e.target as HTMLImageElement).parentElement?.classList.add('hidden');
-                                        }}
-                                    />
-                                 </div>
-                            ) : null}
-                            
-                            <div className="p-3 flex flex-col flex-1 min-h-0">
-                                <h3 className="font-bold text-slate-800 dark:text-slate-200 text-sm mb-2 line-clamp-2 leading-normal group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors break-words">
-                                    {note.title || 'Untitled'}
-                                </h3>
-                                <p className={`text-xs text-slate-500 dark:text-slate-400 leading-relaxed break-words ${thumbnail ? 'line-clamp-2' : 'line-clamp-6'}`}>
-                                    {snippet || <span className="italic opacity-50">No content</span>}
-                                </p>
-                            </div>
-                        </div>
-                    );
-                })}
+                {restNotes.map(renderCard)}
             </div>
             {filteredNotes.length === 0 && (
                 <div className="text-center text-slate-500 dark:text-slate-400 mt-20">
