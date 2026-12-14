@@ -5,6 +5,7 @@ import type { CodeMirrorEditorHandle, SelectionMenuInfo } from './CodeMirrorEdit
 const CodeMirrorEditor = React.lazy(() => import('./CodeMirrorEditor'));
 import { extractLinks, renderMarkdown } from '../utils/markdown';
 import { sanitizeNoteHtml } from '../utils/sanitize';
+import { cycleListMarker } from '../utils/editorTokens';
 import { Edit3, Eye, ExternalLink, RefreshCw, Bold, Italic, Strikethrough, Code, Link as LinkIcon, FilePlus, Link2, Info, AlertTriangle, Merge, Globe, Lock, MoreVertical, Folder as FolderIcon, FolderOpen, ChevronDown } from 'lucide-react';
 
 // フォルダの階層構造をフラットなリスト（インデント情報付き）に変換するヘルパー
@@ -1216,30 +1217,14 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
         const currentLine = value.slice(lineStart, lineEnd);
         let newLine = currentLine;
         let newPos = start;
-        const taskMatch = currentLine.match(/^(\s*)-\s\[([ x])\]\s(.*)$/);
-        if (taskMatch) {
-            const indent = taskMatch[1];
-            const isChecked = taskMatch[2] === 'x';
-            const content = taskMatch[3];
-            if (!isChecked) {
-                newLine = `${indent}- [x] ${content}`;
-            } else {
-                newLine = `${indent}${content}`;
-                if (start >= lineStart + indent.length + 6) newPos = start - 6;
-                else if (start > lineStart + indent.length) newPos = lineStart + indent.length;
-            }
-        } else {
-            const listMatch = currentLine.match(/^(\s*)-\s(.*)$/);
-            if (listMatch) {
-                newLine = `${listMatch[1]}- [ ] ${listMatch[2]}`;
-                if (start >= lineStart + listMatch[1].length + 2) newPos = start + 4;
-            } else {
-                const indentMatch = currentLine.match(/^(\s*)(.*)$/);
-                const indent = indentMatch ? indentMatch[1] : '';
-                const content = indentMatch ? indentMatch[2] : currentLine;
-                newLine = `${indent}- [ ] ${content}`;
-                 if (start >= lineStart + indent.length) newPos = start + 6;
-            }
+        const cycled = cycleListMarker(currentLine);
+        newLine = cycled.line;
+        const indentLength = currentLine.match(/^\s*/)![0].length;
+        if (cycled.cursorShift > 0) {
+            if (start >= lineStart + indentLength) newPos = start + cycled.cursorShift;
+        } else if (cycled.cursorShift < 0) {
+            if (start >= lineStart + indentLength - cycled.cursorShift) newPos = start + cycled.cursorShift;
+            else if (start > lineStart + indentLength) newPos = lineStart + indentLength;
         }
         const newValue = value.slice(0, lineStart) + newLine + value.slice(lineEnd);
         updateContent(newValue);

@@ -30,7 +30,7 @@ import {
 import { indentUnit } from '@codemirror/language';
 import { Note } from '../types';
 import WikiLinkPopup from './WikiLinkPopup';
-import { headingLevel, imageOnlyLine, isCodeFence, tokenizeLine } from '../utils/editorTokens';
+import { cycleListMarker, headingLevel, imageOnlyLine, isCodeFence, tokenizeLine } from '../utils/editorTokens';
 
 export interface SelectionMenuInfo {
   text: string;
@@ -458,28 +458,14 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
         const { state } = view;
         const cursor = state.selection.main.head;
         const line = state.doc.lineAt(cursor);
-        const taskMatch = line.text.match(/^(\s*)-\s\[([ x])\]\s(.*)$/);
-        let newLine: string;
+        const { line: newLine, cursorShift } = cycleListMarker(line.text);
+        const indentLength = line.text.match(/^\s*/)![0].length;
         let newPos = cursor;
-        if (taskMatch) {
-          const [, indent, mark, content] = taskMatch;
-          if (mark !== 'x') {
-            newLine = `${indent}- [x] ${content}`;
-          } else {
-            newLine = `${indent}${content}`;
-            if (cursor >= line.from + indent.length + 6) newPos = cursor - 6;
-            else if (cursor > line.from + indent.length) newPos = line.from + indent.length;
-          }
-        } else {
-          const listMatch = line.text.match(/^(\s*)-\s(.*)$/);
-          if (listMatch) {
-            newLine = `${listMatch[1]}- [ ] ${listMatch[2]}`;
-            if (cursor >= line.from + listMatch[1].length + 2) newPos = cursor + 4;
-          } else {
-            const indentMatch = line.text.match(/^(\s*)(.*)$/)!;
-            newLine = `${indentMatch[1]}- [ ] ${indentMatch[2]}`;
-            if (cursor >= line.from + indentMatch[1].length) newPos = cursor + 6;
-          }
+        if (cursorShift > 0) {
+          if (cursor >= line.from + indentLength) newPos = cursor + cursorShift;
+        } else if (cursorShift < 0) {
+          if (cursor >= line.from + indentLength - cursorShift) newPos = cursor + cursorShift;
+          else if (cursor > line.from + indentLength) newPos = line.from + indentLength;
         }
         view.dispatch({
           changes: { from: line.from, to: line.to, insert: newLine },

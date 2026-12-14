@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { headingLevel, imageOnlyLine, isCodeFence, tokenizeLine } from './editorTokens';
+import { cycleListMarker, headingLevel, imageOnlyLine, isCodeFence, tokenizeLine } from './editorTokens';
 
 describe('tokenizeLine', () => {
   it('finds wiki links, images, links and bare URLs', () => {
@@ -49,5 +49,20 @@ describe('headingLevel / isCodeFence / imageOnlyLine', () => {
     );
     expect(imageOnlyLine('text ![a](https://example.com/a.png)')).toBeNull();
     expect(imageOnlyLine('no image')).toBeNull();
+  });
+});
+
+describe('cycleListMarker', () => {
+  it('cycles none -> list -> checkbox -> done -> none', () => {
+    expect(cycleListMarker('buy milk').line).toBe('- buy milk');
+    expect(cycleListMarker('- buy milk').line).toBe('- [ ] buy milk');
+    expect(cycleListMarker('- [ ] buy milk').line).toBe('- [x] buy milk');
+    expect(cycleListMarker('- [x] buy milk').line).toBe('buy milk');
+  });
+
+  it('keeps indentation and reports cursor shift', () => {
+    expect(cycleListMarker('  buy milk')).toEqual({ line: '  - buy milk', cursorShift: 2 });
+    expect(cycleListMarker('  - buy milk').cursorShift).toBe(4);
+    expect(cycleListMarker('  - [x] buy milk')).toEqual({ line: '  buy milk', cursorShift: -6 });
   });
 });

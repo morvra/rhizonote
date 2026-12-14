@@ -97,3 +97,23 @@ export function imageOnlyLine(line: string): EditorToken | null {
   const rest = (line.slice(0, token.from) + line.slice(token.to)).trim();
   return rest === '' ? token : null;
 }
+
+/**
+ * Cycle a line's marker: none -> list -> checkbox -> done -> none.
+ * Returns the new line and how far the cursor shifts when it sits in
+ * the content (callers clamp when the cursor is inside the marker).
+ */
+export function cycleListMarker(line: string): { line: string; cursorShift: number } {
+  const taskMatch = line.match(/^(\s*)-\s\[([ x])\]\s(.*)$/);
+  if (taskMatch) {
+    const [, indent, mark, content] = taskMatch;
+    if (mark !== 'x') return { line: `${indent}- [x] ${content}`, cursorShift: 0 };
+    return { line: `${indent}${content}`, cursorShift: -6 };
+  }
+  const listMatch = line.match(/^(\s*)-\s(.*)$/);
+  if (listMatch) {
+    return { line: `${listMatch[1]}- [ ] ${listMatch[2]}`, cursorShift: 4 };
+  }
+  const indentMatch = line.match(/^(\s*)(.*)$/)!;
+  return { line: `${indentMatch[1]}- ${indentMatch[2]}`, cursorShift: 2 };
+}
