@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { Note, SortField, SortDirection } from '../types';
-import { Search, X, Clock, Calendar, ArrowDownAz, ArrowUp, ArrowDown, Globe, Pin } from 'lucide-react';
+import { Search, X, Clock, Calendar, ArrowDownAz, ArrowUp, ArrowDown, Globe, Bookmark } from 'lucide-react';
 
 interface GridViewProps {
   notes: Note[];
@@ -209,7 +209,7 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
             {pinnedNotes.length > 0 && (
                 <div className="max-w-7xl mx-auto mb-8">
                     <h3 className="flex items-center gap-1.5 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-3">
-                        <Pin size={13} /> Pinned
+                        <Bookmark size={13} /> Bookmarks
                     </h3>
                     <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
                         {pinnedNotes.map(renderCard)}
