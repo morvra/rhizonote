@@ -16,7 +16,6 @@ import {
   ViewUpdate,
   WidgetType,
   drawSelection,
-  highlightActiveLine,
 } from '@codemirror/view';
 import {
   defaultKeymap,
@@ -501,7 +500,6 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
         extensions: [
           history(),
           drawSelection(),
-          highlightActiveLine(),
           EditorView.lineWrapping,
           indentUnit.of('  '),
           placeholder('Start typing...'),
