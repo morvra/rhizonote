@@ -1969,7 +1969,7 @@ export default function App() {
             onClick={() => { if (activePaneIndex !== 0) hashReplaceNextRef.current = true; setActivePaneIndex(0); }}
             style={{ flex: panes[1] !== null ? splitRatio : 1 }}
           >
-            <div className="flex flex-col h-full pb-20 md:pb-0">
+            <div className="flex flex-col h-full">
                 {renderPaneContent(panes[0], activePaneIndex === 0, 0)}
             </div>
           </div>
@@ -1987,7 +1987,7 @@ export default function App() {
                 onClick={() => { if (activePaneIndex !== 1) hashReplaceNextRef.current = true; setActivePaneIndex(1); }}
                 style={{ flex: 1 - splitRatio }}
              >
-                <div className="flex flex-col h-full pb-24 md:pb-0">
+                <div className="flex flex-col h-full">
                     {renderPaneContent(panes[1], activePaneIndex === 1, 1)}
                 </div>
              </div>

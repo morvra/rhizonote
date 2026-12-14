@@ -2027,6 +2027,8 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                     )}
                 </div>
             )}
+            {/* Clearance for the fixed mobile bottom toolbar */}
+            <div className="h-24 shrink-0 md:hidden" />
         </div>
       </div>
     </div>
