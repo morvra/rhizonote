@@ -2,9 +2,20 @@
 @tailwind components;
 @tailwind utilities;
 
+html,
+body {
+  height: 100%;
+  overscroll-behavior: none;
+}
+
 /* iOS applies a scroll-edge blur band at the top of the screen in PWAs.
-   Push the whole UI below it on phone/tablet widths. */
+   Push the whole UI below it on phone/tablet widths.
+   Fixed positioning + dvh keep the header pinned: with plain 100vh, iOS
+   scrolls the whole page (header included) when the keyboard opens. */
 .app-root {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
   padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
