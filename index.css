@@ -2,6 +2,18 @@
 @tailwind components;
 @tailwind utilities;
 
+/* iOS applies a scroll-edge blur band at the top of the screen in PWAs.
+   Push the whole UI below it on phone/tablet widths. */
+.app-root {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (max-width: 1023px) {
+  .app-root {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 18px);
+  }
+}
+
 /* Custom Scrollbar for a cleaner look (moved from index.html) */
 ::-webkit-scrollbar {
   width: 8px;

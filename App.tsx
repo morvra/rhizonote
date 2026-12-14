@@ -1747,7 +1747,7 @@ export default function App() {
 
   return (
     <div 
-        className={`flex h-screen w-screen overflow-hidden font-sans bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-200 transition-colors duration-200`}
+        className={`app-root flex h-screen w-screen overflow-hidden font-sans bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-200 transition-colors duration-200`}
         onMouseMove={handleMouseMove}
         onMouseUp={stopResizing}
         onMouseLeave={stopResizing}
