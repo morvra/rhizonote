@@ -962,6 +962,8 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
             left = coords.left;
             if (top < 50) showBelow = true;
         }
+        const containerWidth = containerRef.current.getBoundingClientRect().width;
+        left = Math.max(90, Math.min(left, containerWidth - 90));
         setSelectionMenu({ top, left, text, start, end, showBelow });
     } else {
         setSelectionMenu(null);
