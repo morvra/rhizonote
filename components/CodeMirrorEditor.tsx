@@ -220,25 +220,19 @@ function buildDecorations(view: EditorView, ctx: DecorationContext): DecorationS
           case 'image':
             if (!cursorOnLine && token.url) {
               if (imageOnly !== null) {
-                // Block widget over the whole line: an inline widget
-                // leaves the line's strut behind as a one-line gap.
-                builder.add(
-                  line.from,
-                  line.to,
-                  Decoration.replace({
-                    widget: new ImageWidget(token.url, token.alt || '', true),
-                    block: true,
-                  }),
-                );
-              } else {
-                builder.add(
-                  from,
-                  to,
-                  Decoration.replace({
-                    widget: new ImageWidget(token.url, token.alt || '', false),
-                  }),
-                );
+                // Zero the line's line-height (see .cm-image-line):
+                // otherwise the line strut remains as a one-line gap
+                // around the image. A block widget also works in
+                // theory but broke cursor movement in practice.
+                builder.add(line.from, line.from, Decoration.line({ class: 'cm-image-line' }));
               }
+              builder.add(
+                from,
+                to,
+                Decoration.replace({
+                  widget: new ImageWidget(token.url, token.alt || '', imageOnly !== null),
+                }),
+              );
             } else {
               add(from, to, Decoration.mark({ class: 'cm-image-source' }));
             }
