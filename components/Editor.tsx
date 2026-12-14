@@ -304,11 +304,11 @@ const NoteCard: React.FC<NoteCardProps> = ({ note, onLinkClick, direction = null
             onClick={() => onLinkClick(note.title)}
         >
             <div className="flex gap-2 flex-1 min-h-0">
-                <div className={`flex flex-col flex-1 min-w-0 ${(direction === 'in' || direction === 'mutual') ? 'pb-4' : ''}`}>
+                <div className={`flex flex-col flex-1 min-w-0 ${thumbnail ? 'pr-[82px]' : ''} ${(direction === 'in' || direction === 'mutual') ? 'pb-4' : ''}`}>
                     <h3 className={`font-bold mb-1 ${thumbnail ? 'line-clamp-2 break-words' : 'truncate'} text-[13px] leading-snug ${note.isGhost ? 'text-slate-600 dark:text-slate-400 italic' : 'text-slate-800 dark:text-slate-200'}`}>
                         {note.title}
                     </h3>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-3 mb-auto whitespace-pre-wrap leading-relaxed">
+                    <p className={`text-[11px] text-slate-500 dark:text-slate-400 ${thumbnail ? 'line-clamp-2' : 'line-clamp-3'} mb-auto whitespace-pre-wrap leading-relaxed`}>
                         {note.isGhost
                             ? <span className="opacity-50 italic">Click to create this note...</span>
                             : snippet
@@ -320,7 +320,7 @@ const NoteCard: React.FC<NoteCardProps> = ({ note, onLinkClick, direction = null
                         src={thumbnail}
                         alt=""
                         loading="lazy"
-                        className="w-[74px] shrink-0 self-stretch -my-2.5 -mr-2.5 rounded-r-lg object-cover"
+                        className="absolute top-0 right-0 h-full w-[74px] rounded-r-lg object-cover"
                     />
                 )}
             </div>
