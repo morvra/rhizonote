@@ -254,13 +254,25 @@ function buildDecorations(view: EditorView, ctx: DecorationContext): DecorationS
             );
             break;
           case 'task':
-            builder.add(
-              from,
-              to,
-              Decoration.replace({ widget: new TaskWidget(!!token.checked) }),
-            );
-            if (token.checked) {
-              builder.add(line.from, line.from, Decoration.line({ class: 'cm-task-done' }));
+            if (!cursorOnLine) {
+              // Preview state: hide the list marker ("- ") and show only
+              // the checkbox. On the cursor line the source stays as-is.
+              const indentLength = text.match(/^\s*/)?.[0].length ?? 0;
+              if (from > line.from + indentLength) {
+                builder.add(
+                  line.from + indentLength,
+                  from,
+                  Decoration.replace({}),
+                );
+              }
+              builder.add(
+                from,
+                to,
+                Decoration.replace({ widget: new TaskWidget(!!token.checked) }),
+              );
+              if (token.checked) {
+                builder.add(line.from, line.from, Decoration.line({ class: 'cm-task-done' }));
+              }
             }
             break;
           case 'code':

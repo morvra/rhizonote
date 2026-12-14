@@ -179,9 +179,11 @@
 }
 .cm-editor .cm-image-block {
   display: block;
-  margin: 4px 0;
+  margin: 0;
+  line-height: 0;
 }
 .cm-editor .cm-image-block img {
+  display: block;
   max-height: 480px;
 }
 .cm-editor .cm-image-error {

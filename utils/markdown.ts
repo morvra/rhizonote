@@ -30,7 +30,7 @@ export const parseInline = (text: string, existingTitles?: Set<string>) => {
              return addPlaceholder(`<code class="bg-gray-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-sm font-mono text-indigo-600 dark:text-indigo-400">${code}</code>`);
         })
         .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_match, alt, src) => {
-            return addPlaceholder(`<img src="${src}" alt="${alt}" class="max-w-full rounded-lg my-2 border border-gray-200 dark:border-slate-800" />`);
+            return addPlaceholder(`<img src="${src}" alt="${alt}" class="max-w-full rounded-lg border border-gray-200 dark:border-slate-800" />`);
         })
         .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_match, txt, href) => {
             return addPlaceholder(`<a href="${href}" target="_blank" rel="noopener noreferrer" class="text-blue-600 dark:text-blue-400 hover:underline">${txt}</a>`);
