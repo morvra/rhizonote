@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { extractLinks, parseInline, renderMarkdown } from './markdown';
+
+describe('extractLinks', () => {
+  it('extracts wiki links in order, including Japanese titles', () => {
+    expect(extractLinks('see [[Alpha]] and [[日本語ノート]]')).toEqual([
+      'Alpha',
+      '日本語ノート',
+    ]);
+  });
+
+  it('ignores links inside code blocks and inline code', () => {
+    const content = [
+      '[[Real]]',
+      '```',
+      '[[InCodeBlock]]',
+      '```',
+      '`[[InInlineCode]]` and [[AlsoReal]]',
+    ].join('\n');
+    expect(extractLinks(content)).toEqual(['Real', 'AlsoReal']);
+  });
+
+  it('returns an empty array when there are no links', () => {
+    expect(extractLinks('plain text [not a link]')).toEqual([]);
+  });
+});
+
+describe('parseInline', () => {
+  it('marks existing wiki links differently from ghost links', () => {
+    const titles = new Set(['Exists']);
+    expect(parseInline('[[Exists]]', titles)).toContain('text-indigo-600');
+    expect(parseInline('[[Exists]]', titles)).toContain('data-link="Exists"');
+    expect(parseInline('[[Missing]]', titles)).toContain('text-red-500');
+  });
+
+  it('renders bold, inline code, links, images and bare URLs', () => {
+    expect(parseInline('**bold**')).toContain('<strong');
+    expect(parseInline('`code`')).toContain('<code');
+    expect(parseInline('[label](https://example.com)')).toContain(
+      'href="https://example.com"',
+    );
+    expect(parseInline('![alt](https://example.com/a.png)')).toContain('<img');
+    expect(parseInline('see https://example.com/x')).toContain(
+      '<a href="https://example.com/x"',
+    );
+  });
+});
+
+describe('renderMarkdown', () => {
+  it('renders headings without stray characters', () => {
+    const { __html } = renderMarkdown('# One\n## Two\n### Three');
+    expect(__html).toContain('>One</h1>');
+    expect(__html).toContain('>Two</h2>');
+    expect(__html).toContain('>Three</h3>');
+    expect(__html).not.toContain('$Three');
+  });
+
+  it('renders tasks as checkboxes with a stable index', () => {
+    const { __html } = renderMarkdown('- [ ] todo\n- [x] done');
+    expect(__html).toContain('data-task-index="0"');
+    expect(__html).toContain('data-task-index="1"');
+    expect(__html).toContain('checked');
+    expect(__html).toContain('line-through');
+  });
+
+  it('escapes HTML inside code blocks', () => {
+    const { __html } = renderMarkdown('```\n<script>alert(1)</script>\n```');
+    expect(__html).toContain('&lt;script&gt;');
+    expect(__html).not.toContain('<script>');
+  });
+
+  it('renders a table with a header row', () => {
+    const { __html } = renderMarkdown('| A | B |\n|---|---|\n| 1 | 2 |');
+    expect(__html).toContain('<table');
+    expect(__html).toContain('>A</th>');
+    expect(__html).toContain('>2</td>');
+  });
+
+  it('renders lists, blockquotes and horizontal rules', () => {
+    const { __html } = renderMarkdown('- item\n> quote\n---');
+    expect(__html).toContain('list-disc');
+    expect(__html).toContain('<blockquote');
+    expect(__html).toContain('<hr');
+  });
+});

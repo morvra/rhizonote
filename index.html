@@ -7,12 +7,6 @@
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
     <link rel="manifest" href="./manifest.json" />
     <meta name="theme-color" content="#ffffff" />
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-      tailwind.config = {
-        darkMode: 'class',
-      }
-    </script>
     <script>
       // Apply theme immediately to prevent flashing
       (function() {
@@ -20,7 +14,7 @@
           const savedTheme = localStorage.getItem('rhizonote_theme');
           // Default to 'dark' if no setting exists, matching App.tsx logic
           const theme = savedTheme || 'dark';
-          
+
           if (theme === 'dark') {
             document.documentElement.classList.add('dark');
           } else {
@@ -31,42 +25,7 @@
         }
       })();
     </script>
-    <style>
-      /* Custom Scrollbar for a cleaner look */
-      ::-webkit-scrollbar {
-        width: 8px;
-        height: 8px;
-      }
-      ::-webkit-scrollbar-track {
-        background: transparent;
-      }
-      ::-webkit-scrollbar-thumb {
-        background: #94a3b8; /* slate-400 */
-        border-radius: 4px;
-      }
-      .dark ::-webkit-scrollbar-thumb {
-        background: #475569; /* slate-600 */
-      }
-      ::-webkit-scrollbar-thumb:hover {
-        background: #64748b;
-      }
-    </style>
-  <script type="importmap">
-{
-  "imports": {
-    "react/": "https://esm.sh/react@^19.2.3/",
-    "react": "https://esm.sh/react@^19.2.3",
-    "react-dom/": "https://esm.sh/react-dom@^19.2.3/",
-    "lucide-react": "https://esm.sh/lucide-react@^0.562.0",
-    "dropbox": "https://esm.sh/dropbox@^10.34.0",
-    "vite": "https://esm.sh/vite@^7.3.0",
-    "@vitejs/plugin-react": "https://esm.sh/@vitejs/plugin-react@^5.1.2",
-    "dexie": "https://esm.sh/dexie@^4.0.4",
-    "dexie-react-hooks": "https://esm.sh/dexie-react-hooks@^1.1.7"
-  }
-}
-</script>
-</head>
+  </head>
   <body class="overflow-hidden bg-white dark:bg-slate-950 transition-colors duration-200">
     <div id="root"></div>
     <script type="module" src="/index.tsx"></script>
