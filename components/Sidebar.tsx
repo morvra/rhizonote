@@ -197,7 +197,7 @@ const NoteItem: React.FC<NoteItemProps> = ({
     >
       <div className="flex flex-col w-full overflow-hidden">
         <div className="flex items-center gap-2 truncate w-full pl-[10px]">
-            <span className={`text-sm md:text-xs truncate font-medium ${isTrash ? 'line-through text-slate-400' : ''}`}>{note.title || 'Untitled'}</span>
+            <span className={`text-sm md:text-xs truncate font-normal ${isTrash ? 'line-through text-slate-400' : ''}`}>{note.title || 'Untitled'}</span>
         </div>
         {searchSnippet && (
             <div className="text-[10px] text-slate-400 dark:text-slate-500 pl-[10px] truncate w-full opacity-80">
@@ -484,7 +484,7 @@ const FolderItem: React.FC<{
         }}
         style={noSelectStyle}
       >
-        <div className="flex items-center gap-1 font-semibold text-sm md:text-xs pointer-events-none w-full">
+        <div className="flex items-center gap-1 font-normal text-sm md:text-xs pointer-events-none w-full">
           {isExpanded 
             ? <ChevronDown className="w-4 h-4 md:w-3.5 md:h-3.5 shrink-0" /> 
             : <ChevronRight className="w-4 h-4 md:w-3.5 md:h-3.5 shrink-0" />
@@ -844,7 +844,7 @@ const Sidebar: React.FC<SidebarProps> = ({
 
             {bookmarkedNotes.length > 0 && !isSearching && (
               <div className="shrink-0 max-h-[30vh] overflow-y-auto border-b border-gray-200 dark:border-slate-800 p-2">
-                <div className="px-3 py-1 text-xs md:text-[10px] font-mono font-semibold text-slate-500 dark:text-slate-600 uppercase tracking-wider mb-1 flex items-center gap-1 sticky top-0 bg-gray-50 dark:bg-slate-900 z-10">
+                <div className="px-3 py-1 text-xs md:text-[10px] font-mono font-normal text-slate-500 dark:text-slate-600 uppercase tracking-wider mb-1 flex items-center gap-1 sticky top-0 bg-gray-50 dark:bg-slate-900 z-10">
                     <Bookmark size={12} className="md:w-[10px] md:h-[10px]" /> Bookmarks
                 </div>
                 {bookmarkedNotes.map((note) => (
@@ -896,7 +896,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                 /* Tree View */
                 <div className="space-y-0.5 mb-2">
                     <div
-                        className="flex items-center gap-1 px-3 py-1 text-xs md:text-[10px] font-mono font-semibold text-slate-500 dark:text-slate-600 uppercase tracking-wider cursor-pointer select-none hover:text-slate-700 dark:hover:text-slate-300"
+                        className="flex items-center gap-1 px-3 py-1 text-xs md:text-[10px] font-mono font-normal text-slate-500 dark:text-slate-600 uppercase tracking-wider cursor-pointer select-none hover:text-slate-700 dark:hover:text-slate-300"
                         style={noSelectStyle}
                         onClick={toggleRootOpen}
                     >
@@ -979,7 +979,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                         onClick={() => setTrashOpen(!trashOpen)}
                     >
                         <Trash2 size={14} className="md:w-[14px] md:h-[14px]" />
-                        <span className="text-xs md:text-[10px] font-mono font-semibold uppercase tracking-wider flex-1">Trash ({trashedNotes.length + trashedFolders.length})</span>
+                        <span className="text-xs md:text-[10px] font-mono font-normal uppercase tracking-wider flex-1">Trash ({trashedNotes.length + trashedFolders.length})</span>
                         {trashOpen ? <ChevronDown size={14} className="md:w-[14px] md:h-[14px]" /> : <ChevronRight size={14} className="md:w-[14px] md:h-[14px]" />}
                     </div>
                     
