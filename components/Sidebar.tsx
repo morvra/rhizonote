@@ -892,6 +892,17 @@ const Sidebar: React.FC<SidebarProps> = ({
             ) : (
                 /* Tree View */
                 <div className="space-y-0.5 mb-2">
+                    <div
+                        className="flex items-center gap-1 px-2 py-1 text-sm text-slate-500 dark:text-slate-400 cursor-pointer select-none hover:text-slate-700 dark:hover:text-slate-200"
+                        style={noSelectStyle}
+                        onClick={toggleRootOpen}
+                    >
+                        {rootOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                        <FolderIcon size={14} />
+                        <span>Root</span>
+                    </div>
+                    {rootOpen && (
+                    <div className="pl-3 space-y-0.5">
                     {sortedRootFolders.map(folder => (
                         <FolderItem
                             key={folder.id}
@@ -915,20 +926,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                         />
                     ))}
 
-                    {sortedRootNotes.length > 0 && (
-                        <div
-                            className="flex items-center gap-1 px-2 py-1 text-sm text-slate-500 dark:text-slate-400 cursor-pointer select-none hover:text-slate-700 dark:hover:text-slate-200"
-                            style={noSelectStyle}
-                            onClick={toggleRootOpen}
-                        >
-                            {rootOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                            <FolderIcon size={14} />
-                            <span>Root</span>
-                            <span className="text-xs text-slate-400 dark:text-slate-500">{sortedRootNotes.length}</span>
-                        </div>
-                    )}
-
-                    {rootOpen && sortedRootNotes.map(note => (
+                    {sortedRootNotes.map(note => (
                         <NoteItem
                             key={note.id}
                             note={note}
@@ -941,6 +939,8 @@ const Sidebar: React.FC<SidebarProps> = ({
                             onRenameNote={onRenameNote}
                         />
                     ))}
+                    </div>
+                    )}
 
                     {filteredNotes.length === 0 && activeFolders.length === 0 && (
                     <div className="px-3 py-4 text-center text-slate-500 dark:text-slate-600 text-sm">No notes found</div>
