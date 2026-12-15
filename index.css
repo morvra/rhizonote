@@ -335,3 +335,341 @@ body {
     font-size: 16px;
   }
 }
+
+/* --- Rhizoroji theme (washi + matcha, mirrors rhizoroji build.js) --- */
+.theme-rhizoroji {
+  --rz-bg: #faf6ec;
+  --rz-bg-2: #fffdf6;
+  --rz-bg-3: #f1ead6;
+  --rz-text: #2f3527;
+  --rz-text-2: #5f6a55;
+  --rz-text-3: #97a18a;
+  --rz-border: #e3dcc6;
+  --rz-border-2: #cfc5a6;
+  --rz-accent: #4c7036;
+  --rz-accent-2: #96c188;
+  --rz-accent-soft: rgba(150, 193, 136, 0.28);
+  --rz-link: #4c7036;
+  --rz-code-bg: #2e4023;
+  --rz-code-text: #e8f0dc;
+  --rz-washi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.45 0 0 0 0 0.42 0 0 0 0 0.28 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.theme-rhizoroji.dark {
+  --rz-bg: #1a2016;
+  --rz-bg-2: #232b1d;
+  --rz-bg-3: #2c3624;
+  --rz-text: #ece7d8;
+  --rz-text-2: #b9c2a8;
+  --rz-text-3: #84916f;
+  --rz-border: #39442d;
+  --rz-border-2: #4c5a3a;
+  --rz-accent: #96c188;
+  --rz-accent-2: #b5d6a4;
+  --rz-accent-soft: rgba(150, 193, 136, 0.2);
+  --rz-link: #b5d6a4;
+  --rz-code-bg: #141a10;
+  --rz-code-text: #d9e6c8;
+  --rz-washi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.85 0 0 0 0 0.88 0 0 0 0 0.7 0 0 0 0.04 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.theme-rhizoroji body,
+.theme-rhizoroji .app-root {
+  background-color: var(--rz-bg);
+  background-image: var(--rz-washi);
+  color: var(--rz-text);
+}
+.theme-rhizoroji ::-webkit-scrollbar-thumb { background: var(--rz-border-2); }
+.theme-rhizoroji ::-webkit-scrollbar-thumb:hover { background: var(--rz-text-3); }
+
+/* App chrome: remap the slate/gray/indigo utilities onto the palette. */
+.theme-rhizoroji .bg-white,
+.theme-rhizoroji .bg-gray-50,
+.theme-rhizoroji .dark\:bg-slate-950,
+.theme-rhizoroji .dark\:bg-slate-900 {
+  background-color: var(--rz-bg-2);
+}
+.theme-rhizoroji .bg-gray-100,
+.theme-rhizoroji .bg-gray-200,
+.theme-rhizoroji .dark\:bg-slate-800,
+.theme-rhizoroji .dark\:bg-slate-700 {
+  background-color: var(--rz-bg-3);
+}
+.theme-rhizoroji .editor-root,
+.theme-rhizoroji .grid-view {
+  background-color: transparent;
+  background-image: var(--rz-washi);
+}
+.theme-rhizoroji .border-gray-200,
+.theme-rhizoroji .border-gray-300,
+.theme-rhizoroji .dark\:border-slate-800,
+.theme-rhizoroji .dark\:border-slate-700 {
+  border-color: var(--rz-border);
+}
+.theme-rhizoroji .text-slate-800,
+.theme-rhizoroji .text-slate-700,
+.theme-rhizoroji .text-gray-900,
+.theme-rhizoroji .text-gray-700,
+.theme-rhizoroji .dark\:text-slate-200,
+.theme-rhizoroji .dark\:text-slate-300,
+.theme-rhizoroji .dark\:text-white {
+  color: var(--rz-text);
+}
+.theme-rhizoroji .text-slate-600,
+.theme-rhizoroji .text-slate-500,
+.theme-rhizoroji .text-gray-500,
+.theme-rhizoroji .dark\:text-slate-400 {
+  color: var(--rz-text-2);
+}
+.theme-rhizoroji .text-slate-400,
+.theme-rhizoroji .dark\:text-slate-500,
+.theme-rhizoroji .dark\:text-slate-600 {
+  color: var(--rz-text-3);
+}
+.theme-rhizoroji .text-indigo-600,
+.theme-rhizoroji .text-indigo-700,
+.theme-rhizoroji .dark\:text-indigo-400,
+.theme-rhizoroji .dark\:text-indigo-300,
+.theme-rhizoroji .hover\:text-indigo-600:hover,
+.theme-rhizoroji .dark\:hover\:text-indigo-400:hover {
+  color: var(--rz-accent);
+}
+.theme-rhizoroji .bg-indigo-100,
+.theme-rhizoroji .dark\:bg-indigo-900\/50,
+.theme-rhizoroji .dark\:bg-indigo-600\/20 {
+  background-color: var(--rz-accent-soft);
+}
+.theme-rhizoroji .bg-indigo-600 { background-color: var(--rz-accent); }
+.theme-rhizoroji .hover\:bg-indigo-500:hover { background-color: var(--rz-accent); }
+.theme-rhizoroji .border-indigo-500,
+.theme-rhizoroji .border-indigo-200,
+.theme-rhizoroji .dark\:border-indigo-800 {
+  border-color: var(--rz-accent-2);
+}
+.theme-rhizoroji .hover\:bg-gray-100:hover,
+.theme-rhizoroji .hover\:bg-gray-200:hover,
+.theme-rhizoroji .hover\:bg-gray-50:hover,
+.theme-rhizoroji .dark\:hover\:bg-slate-800:hover,
+.theme-rhizoroji .dark\:hover\:bg-slate-700:hover {
+  background-color: var(--rz-accent-soft);
+}
+.theme-rhizoroji .accent-indigo-600 { accent-color: var(--rz-accent); }
+.theme-rhizoroji .focus\:border-indigo-500:focus { border-color: var(--rz-accent); }
+.theme-rhizoroji .focus\:ring-indigo-500:focus {
+  --tw-ring-color: var(--rz-accent-2);
+}
+.theme-rhizoroji .ring-indigo-500\/30 {
+  --tw-ring-color: var(--rz-accent-soft);
+}
+
+/* Cards flatten like Rhizoroji's related/index cards. */
+.theme-rhizoroji .note-grid-card,
+.theme-rhizoroji .related-card {
+  background: var(--rz-bg-2);
+  border: 1px solid var(--rz-border);
+  border-radius: 2px;
+  box-shadow: none;
+}
+.theme-rhizoroji .note-grid-card:hover,
+.theme-rhizoroji .related-card:hover {
+  border-color: var(--rz-accent);
+  box-shadow: none;
+}
+.theme-rhizoroji .note-grid-card:hover h3,
+.theme-rhizoroji .related-card:hover h3 {
+  color: var(--rz-accent);
+}
+.theme-rhizoroji .related-card img { border-radius: 0; }
+
+/* Article-like header + Reading view, mirroring a Rhizoroji note page. */
+.theme-rhizoroji .editor-header {
+  background: transparent;
+  border-bottom: none;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 2rem 1rem 0.5rem;
+}
+.theme-rhizoroji .note-title-input {
+  font-family: "LINE Seed JP", "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif;
+  font-size: 1.75rem;
+  line-height: 1.4;
+  color: var(--rz-text);
+  border-bottom: 2px solid var(--rz-accent-2);
+  padding-bottom: 0.5rem;
+}
+.theme-rhizoroji .reading-view {
+  font-family: "LINE Seed JP", "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 0.5rem 1rem 3rem;
+  line-height: 1.75;
+  color: var(--rz-text);
+}
+.theme-rhizoroji .reading-view p {
+  margin: 0 0 1em;
+  color: var(--rz-text);
+  line-height: 1.75;
+}
+.theme-rhizoroji .reading-view h1,
+.theme-rhizoroji .reading-view h2,
+.theme-rhizoroji .reading-view h3,
+.theme-rhizoroji .reading-view h4,
+.theme-rhizoroji .reading-view h5,
+.theme-rhizoroji .reading-view h6 {
+  margin: 1rem 0;
+  padding: 0;
+  border-bottom: none;
+  color: var(--rz-text);
+  line-height: 1.45;
+}
+.theme-rhizoroji .reading-view h1 { font-size: 1.6em; }
+.theme-rhizoroji .reading-view h2 { font-size: 1.4em; }
+.theme-rhizoroji .reading-view h3 { font-size: 1.2em; }
+.theme-rhizoroji .reading-view h1::before,
+.theme-rhizoroji .reading-view h2::before,
+.theme-rhizoroji .reading-view h3::before,
+.theme-rhizoroji .reading-view h4::before {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color: var(--rz-accent-2);
+  font-weight: 400;
+  margin-right: 0.35em;
+}
+.theme-rhizoroji .reading-view h1::before { content: "#"; }
+.theme-rhizoroji .reading-view h2::before { content: "##"; }
+.theme-rhizoroji .reading-view h3::before { content: "###"; }
+.theme-rhizoroji .reading-view h4::before { content: "####"; }
+.theme-rhizoroji .reading-view a {
+  color: var(--rz-link);
+  text-decoration: underline;
+  text-decoration-color: var(--rz-accent-2);
+  text-underline-offset: 3px;
+}
+.theme-rhizoroji .reading-view a:hover {
+  text-decoration-color: var(--rz-accent);
+  background: var(--rz-accent-soft);
+}
+.theme-rhizoroji .reading-view .wiki-link {
+  color: var(--rz-accent);
+  font-weight: 400;
+  text-decoration: none;
+  border-bottom: 1px dashed var(--rz-accent-2);
+  cursor: pointer;
+}
+.theme-rhizoroji .reading-view .wiki-link:hover {
+  background: var(--rz-accent-soft);
+  border-bottom-style: solid;
+}
+.theme-rhizoroji .reading-view .wiki-link.text-red-500,
+.theme-rhizoroji .reading-view .wiki-link.dark\:text-red-400 {
+  color: #b3543f;
+  border-bottom-color: #d08a76;
+}
+.theme-rhizoroji .reading-view li {
+  list-style: none;
+  position: relative;
+  color: var(--rz-text);
+  line-height: 1.75;
+}
+.theme-rhizoroji .reading-view li.list-disc::before {
+  content: "-";
+  position: absolute;
+  left: -1.2rem;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color: var(--rz-accent);
+  font-weight: 700;
+}
+.theme-rhizoroji .reading-view li.list-decimal { list-style: decimal; }
+.theme-rhizoroji .reading-view li.list-decimal::marker {
+  color: var(--rz-accent);
+  font-weight: 600;
+}
+.theme-rhizoroji .reading-view blockquote {
+  border-left: 3px solid var(--rz-accent-2);
+  margin: 0.75rem 0;
+  padding: 0.25rem 1rem;
+  color: var(--rz-text-2);
+  font-style: normal;
+}
+.theme-rhizoroji .reading-view code {
+  background: var(--rz-bg-3);
+  color: var(--rz-text);
+  padding: 0.2rem 0.4rem;
+  border-radius: 4px;
+  font-size: 0.9em;
+}
+.theme-rhizoroji .reading-view pre {
+  background: var(--rz-code-bg);
+  color: var(--rz-code-text);
+  padding: 1rem;
+  border-radius: 8px;
+  margin: 0.75rem 0;
+}
+.theme-rhizoroji .reading-view pre code {
+  background: none;
+  color: inherit;
+  padding: 0;
+}
+.theme-rhizoroji .reading-view img {
+  border: none;
+  border-radius: 4px;
+  margin: 0.5rem 0;
+}
+.theme-rhizoroji .reading-view hr {
+  border-top: 1px solid var(--rz-border);
+  margin: 1.5rem 0;
+}
+.theme-rhizoroji .reading-view table { border-collapse: collapse; }
+.theme-rhizoroji .reading-view th,
+.theme-rhizoroji .reading-view td {
+  border-color: var(--rz-border);
+  color: var(--rz-text);
+}
+.theme-rhizoroji .reading-view thead,
+.theme-rhizoroji .reading-view tbody {
+  background: transparent;
+}
+.theme-rhizoroji .reading-view th { background: var(--rz-bg-3); }
+.theme-rhizoroji .reading-view input[type='checkbox'] {
+  accent-color: var(--rz-accent);
+}
+.theme-rhizoroji .related-section {
+  background: transparent;
+  border-top: 1px solid var(--rz-border);
+  width: 100%;
+  max-width: 760px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* Editing view accents follow the same palette. */
+.theme-rhizoroji .cm-editor { color: var(--rz-text); }
+.theme-rhizoroji .cm-editor .cm-content { caret-color: var(--rz-accent); }
+.theme-rhizoroji .cm-editor .cm-cursor { border-left-color: var(--rz-accent); }
+.theme-rhizoroji .cm-editor.cm-focused:not(.cm-keyboard-closed) .cm-line.cm-activeLine {
+  background: var(--rz-accent-soft);
+}
+.theme-rhizoroji .cm-editor.cm-focused .cm-selectionBackground {
+  background: var(--rz-accent-soft);
+}
+.theme-rhizoroji .cm-editor .cm-heading { color: var(--rz-text); }
+.theme-rhizoroji .cm-editor .cm-wiki-link {
+  color: var(--rz-accent);
+  text-decoration: none;
+  border-bottom: 1px dashed var(--rz-accent-2);
+}
+.theme-rhizoroji .cm-editor .cm-md-link {
+  color: var(--rz-link);
+  text-decoration-color: var(--rz-accent-2);
+  text-underline-offset: 3px;
+}
+.theme-rhizoroji .cm-editor .cm-task-checkbox { accent-color: var(--rz-accent); }
+.theme-rhizoroji .cm-editor .cm-quote-line { color: var(--rz-text-2); }
+.theme-rhizoroji .cm-editor .cm-panels-top {
+  background: var(--rz-bg-2);
+  border-bottom-color: var(--rz-border);
+}
+.theme-rhizoroji .cm-editor .cm-panel.cm-search { color: var(--rz-text); }
+.theme-rhizoroji .cm-editor .cm-search .cm-button {
+  background: var(--rz-bg-3);
+  border-color: var(--rz-border-2);
+  color: var(--rz-text);
+}

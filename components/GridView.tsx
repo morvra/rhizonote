@@ -63,7 +63,7 @@ const NoteCard: React.FC<{ note: Note; onSelect: () => void }> = ({ note, onSele
   return (
     <div
         onClick={onSelect}
-        className="group bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl overflow-hidden cursor-pointer hover:shadow-lg hover:border-indigo-300 dark:hover:border-indigo-700 transition-all duration-200 flex flex-col h-[176px] md:h-[200px]"
+        className="note-grid-card group bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl overflow-hidden cursor-pointer hover:shadow-lg hover:border-indigo-300 dark:hover:border-indigo-700 transition-all duration-200 flex flex-col h-[176px] md:h-[200px]"
     >
         <div className="p-3 flex flex-col flex-1 min-h-0 overflow-hidden">
             <h3 ref={titleRef} className="font-bold text-slate-800 dark:text-slate-200 text-sm mb-2 line-clamp-2 leading-normal group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors break-words shrink-0">
@@ -243,7 +243,7 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
   );
 
   return (
-    <div className="flex flex-col h-full bg-gray-50 dark:bg-slate-950">
+    <div className="grid-view flex flex-col h-full bg-gray-50 dark:bg-slate-950">
         <div className="px-4 py-3 border-b border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-0 z-10 shrink-0">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 max-w-7xl mx-auto">
                  {/* Title & Count */}

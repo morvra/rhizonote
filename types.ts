@@ -1,7 +1,7 @@
 
 export type SortField = 'name' | 'created' | 'updated';
 export type SortDirection = 'asc' | 'desc';
-export type Theme = 'light' | 'dark';
+export type Theme = 'light' | 'dark' | 'rhizoroji' | 'rhizoroji-dark';
 
 export interface Folder {
   id: string;

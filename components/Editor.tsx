@@ -298,7 +298,7 @@ const NoteCard: React.FC<NoteCardProps> = ({ note, onLinkClick, direction = null
     return (
         <div
             className={`
-                relative bg-white dark:bg-slate-900 border rounded-lg p-2.5 shadow-sm hover:shadow-md transition-shadow cursor-pointer flex flex-col h-[116px] overflow-hidden
+                related-card relative bg-white dark:bg-slate-900 border rounded-lg p-2.5 shadow-sm hover:shadow-md transition-shadow cursor-pointer flex flex-col h-[116px] overflow-hidden
                 ${note.isGhost
                     ? 'border-dashed border-slate-300 dark:border-slate-700 opacity-90'
                     : 'border-gray-200 dark:border-slate-800'}
@@ -1749,9 +1749,9 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
   const hasRelatedNotes = networkData.direct.length > 0 || Object.keys(networkData.hubs).length > 0;
 
   return (
-    <div ref={editorRootRef} className="flex flex-col h-full bg-white dark:bg-slate-950 relative group transition-colors duration-200">
+    <div ref={editorRootRef} className="editor-root flex flex-col h-full bg-white dark:bg-slate-950 relative group transition-colors duration-200">
       {/* Header */}
-      <div className="flex flex-col px-6 py-3 border-b border-gray-200 dark:border-slate-800 bg-gray-50/50 dark:bg-slate-900/50 z-20">
+      <div className="editor-header flex flex-col px-6 py-3 border-b border-gray-200 dark:border-slate-800 bg-gray-50/50 dark:bg-slate-900/50 z-20">
         <div className="flex items-center justify-between">
             <textarea
                 value={displayTitle}
@@ -1790,7 +1790,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                         setTimeout(() => textareaRef.current?.focus(), 0);
                     }
                 }}
-                className="bg-transparent text-xl font-bold text-slate-800 dark:text-slate-200 focus:outline-none w-full mr-4 placeholder-slate-400 dark:placeholder-slate-600 resize-none overflow-hidden"
+                className="note-title-input bg-transparent text-xl font-bold text-slate-800 dark:text-slate-200 focus:outline-none w-full mr-4 placeholder-slate-400 dark:placeholder-slate-600 resize-none overflow-hidden"
                 placeholder="Note Title"
             />
             {isMobile ? (
@@ -2267,7 +2267,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
             </div>
             ) : (
             <div 
-                className="w-full h-full px-6 pt-4 pb-12 prose prose-slate dark:prose-invert max-w-none transition-colors duration-200 flex-1 min-h-[200px] break-words"
+                className="reading-view w-full h-full px-6 pt-4 pb-12 prose prose-slate dark:prose-invert max-w-none transition-colors duration-200 flex-1 min-h-[200px] break-words"
                 style={{ fontSize: `${fontSize}px` }}
                 dangerouslySetInnerHTML={{ __html: sanitizeNoteHtml(renderMarkdown(
                     displayContent,
@@ -2279,7 +2279,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
 
             {/* Footer: Related Notes (Cosense-like Layout) */}
             {hasRelatedNotes && (
-                <div className="border-t border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-950/50 p-4 lg:p-5 shrink-0 mt-auto">
+                <div className="related-section border-t border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-950/50 p-4 lg:p-5 shrink-0 mt-auto">
                     
                     {/* 1. Direct References (Standard Grid) */}
                     {networkData.direct.length > 0 && (

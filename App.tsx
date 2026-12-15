@@ -6,7 +6,7 @@ import GridView from './components/GridView';
 import CommandPalette, { CommandItem } from './components/CommandPalette';
 import { Note, Folder, SortField, SortDirection, Theme } from './types';
 import { INITIAL_NOTES, INITIAL_FOLDERS } from './constants';
-import { Columns, Minimize2, Menu, ChevronLeft, ChevronRight, X, Moon, Sun, Monitor, Type, PanelLeft, Calendar, Plus, Keyboard, CheckSquare, RefreshCw, LogOut, FileText, Clock, ArrowDownAz, ArrowUp, ArrowDown, Check, AlertCircle, Shuffle, Eye, Bookmark, Terminal, Download, Trash, FileJson, LayoutTemplate, Command, LayoutGrid, Globe, Edit3 } from 'lucide-react';
+import { Columns, Minimize2, Menu, ChevronLeft, ChevronRight, X, Moon, Sun, Leaf, Monitor, Type, PanelLeft, Calendar, Plus, Keyboard, CheckSquare, RefreshCw, LogOut, FileText, Clock, ArrowDownAz, ArrowUp, ArrowDown, Check, AlertCircle, Shuffle, Eye, Bookmark, Terminal, Download, Trash, FileJson, LayoutTemplate, Command, LayoutGrid, Globe, Edit3 } from 'lucide-react';
 import { getDropboxAuthUrl, parseAuthTokenFromUrl, syncDropboxData, getNotePath, getFolderPath, RenameOperation, exchangeCodeForToken } from './utils/dropboxService';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
@@ -213,7 +213,10 @@ export default function App() {
 
   // Settings State
   const [theme, setTheme] = useState<Theme>(() => {
-      return (localStorage.getItem(LS_KEY_THEME) as Theme) || 'dark';
+      const saved = localStorage.getItem(LS_KEY_THEME);
+      return saved === 'light' || saved === 'dark' || saved === 'rhizoroji' || saved === 'rhizoroji-dark'
+        ? saved
+        : 'dark';
   });
 
   const uiSettings = useMemo(() => {
@@ -458,15 +461,24 @@ export default function App() {
 
   useEffect(() => {
     localStorage.setItem(LS_KEY_THEME, theme);
-    if (theme === 'dark') {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
+    const isDark = theme === 'dark' || theme === 'rhizoroji-dark';
+    const isRhizoroji = theme === 'rhizoroji' || theme === 'rhizoroji-dark';
+    document.documentElement.classList.toggle('dark', isDark);
+    document.documentElement.classList.toggle('theme-rhizoroji', isRhizoroji);
+    if (isRhizoroji && !document.getElementById('rhizoroji-theme-font')) {
+      const link = document.createElement('link');
+      link.id = 'rhizoroji-theme-font';
+      link.rel = 'stylesheet';
+      link.href = 'https://fonts.googleapis.com/css2?family=LINE+Seed+JP:wght@400;700;800&display=swap';
+      document.head.appendChild(link);
     }
     // Keep the PWA status bar the same color as the header.
     const themeColor = document.querySelector('meta[name="theme-color"]');
     if (themeColor) {
-      themeColor.setAttribute('content', theme === 'dark' ? '#020617' : '#ffffff');
+      themeColor.setAttribute('content',
+        theme === 'rhizoroji' ? '#faf6ec'
+        : theme === 'rhizoroji-dark' ? '#1a2016'
+        : theme === 'dark' ? '#020617' : '#ffffff');
     }
   }, [theme]);
 
@@ -2127,6 +2139,26 @@ export default function App() {
                             }`}
                         >
                             <Moon size={16} /> Dark
+                        </button>
+                        <button
+                            onClick={() => setTheme('rhizoroji')}
+                            className={`flex items-center justify-center gap-2 py-2 rounded-md text-sm font-medium transition-colors ${
+                                theme === 'rhizoroji'
+                                ? 'bg-[#fffdf6] text-[#4c7036] shadow-sm border border-[#cfc5a6]'
+                                : 'text-gray-500 hover:text-gray-900 dark:text-slate-500 dark:hover:text-slate-300'
+                            }`}
+                        >
+                            <Leaf size={16} /> Rhizoroji
+                        </button>
+                        <button
+                            onClick={() => setTheme('rhizoroji-dark')}
+                            className={`flex items-center justify-center gap-2 py-2 rounded-md text-sm font-medium transition-colors ${
+                                theme === 'rhizoroji-dark'
+                                ? 'bg-[#232b1d] text-[#b5d6a4] shadow-sm border border-[#4c5a3a]'
+                                : 'text-gray-500 hover:text-gray-900 dark:text-slate-500 dark:hover:text-slate-300'
+                            }`}
+                        >
+                            <Leaf size={16} /> Rhizoroji Dark
                         </button>
                     </div>
                 </div>
