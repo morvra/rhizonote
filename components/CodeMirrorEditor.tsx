@@ -30,6 +30,7 @@ import {
 } from '@codemirror/commands';
 import { indentUnit } from '@codemirror/language';
 import {
+  closeSearchPanel,
   findNext,
   findPrevious,
   openSearchPanel,
@@ -450,6 +451,9 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
     const propsRef = useRef(props);
     propsRef.current = props;
     const lastEmittedRef = useRef(props.value);
+    // Selection from before the search panel opened, restored when the
+    // panel is toggled closed with Ctrl+F / the toolbar button.
+    const searchReturnSelectionRef = useRef<{ anchor: number; head: number } | null>(null);
 
     const [popup, setPopup] = useState<{
       query: string;
@@ -526,6 +530,47 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
         clientTop: startCoords.top,
         clientLeft,
       });
+    };
+
+    const toggleNoteSearch = (view: EditorView, replace = false) => {
+      if (searchPanelOpen(view.state)) {
+        if (replace) {
+          // Ctrl+H while open just moves focus to the replace field.
+          const input = view.dom.querySelector<HTMLInputElement>('.cm-search input[name="replace"]');
+          input?.focus();
+          input?.select();
+          return true;
+        }
+        closeSearchPanel(view);
+        const saved = searchReturnSelectionRef.current;
+        searchReturnSelectionRef.current = null;
+        if (saved) {
+          const clamp = (pos: number) => Math.max(0, Math.min(pos, view.state.doc.length));
+          view.dispatch({
+            selection: { anchor: clamp(saved.anchor), head: clamp(saved.head) },
+            effects: EditorView.scrollIntoView(clamp(saved.head), { y: 'nearest' }),
+          });
+        }
+        view.focus();
+        return true;
+      }
+      const selection = view.state.selection.main;
+      searchReturnSelectionRef.current = { anchor: selection.anchor, head: selection.head };
+      const seed = propsRef.current.searchQuery;
+      if (seed && selection.empty) {
+        view.dispatch({ effects: setSearchQuery.of(new SearchQuery({ search: seed })) });
+      }
+      openSearchPanel(view);
+      propsRef.current.onSearchOpen?.();
+      propsRef.current.onSelectionMenu(null);
+      if (replace) {
+        requestAnimationFrame(() => {
+          const input = view.dom.querySelector<HTMLInputElement>('.cm-search input[name="replace"]');
+          input?.focus();
+          input?.select();
+        });
+      }
+      return true;
     };
 
     const wrapSelection = (view: EditorView, prefix: string, suffix: string) => {
@@ -639,25 +684,6 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
         return true;
       };
 
-      const openNoteSearch = (view: EditorView, replace = false) => {
-        const selection = view.state.selection.main;
-        const seed = propsRef.current.searchQuery;
-        if (seed && selection.empty && !searchPanelOpen(view.state)) {
-          view.dispatch({ effects: setSearchQuery.of(new SearchQuery({ search: seed })) });
-        }
-        openSearchPanel(view);
-        propsRef.current.onSearchOpen?.();
-        propsRef.current.onSelectionMenu(null);
-        if (replace) {
-          requestAnimationFrame(() => {
-            const input = view.dom.querySelector<HTMLInputElement>('.cm-search input[name="replace"]');
-            input?.focus();
-            input?.select();
-          });
-        }
-        return true;
-      };
-
       const initialSelection = propsRef.current.initialSelection;
       const clampInitial = (pos: number) =>
         Math.max(0, Math.min(pos, propsRef.current.value.length));
@@ -725,8 +751,8 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
             ]),
           ),
           keymap.of([
-            { key: 'Mod-f', run: (view) => openNoteSearch(view) },
-            { key: 'Mod-h', run: (view) => openNoteSearch(view, true) },
+            { key: 'Mod-f', run: (view) => toggleNoteSearch(view) },
+            { key: 'Mod-h', run: (view) => toggleNoteSearch(view, true) },
             { key: 'F3', run: findNext, shift: findPrevious },
             { key: 'Mod-g', run: findNext, shift: findPrevious },
             { key: 'Mod-b', run: (view) => wrapSelection(view, '**', '**') },
@@ -778,6 +804,13 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
             const isExternal = update.transactions.some(
               (tr) => tr.annotation(Transaction.userEvent) === 'external',
             );
+            if (update.docChanged && searchReturnSelectionRef.current) {
+              const saved = searchReturnSelectionRef.current;
+              searchReturnSelectionRef.current = {
+                anchor: update.changes.mapPos(saved.anchor),
+                head: update.changes.mapPos(saved.head),
+              };
+            }
             if (update.docChanged && !isExternal) {
               const value = update.state.doc.toString();
               lastEmittedRef.current = value;
@@ -1023,21 +1056,7 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
       openSearch: (replace = false) => {
         const view = viewRef.current;
         if (!view) return;
-        const selection = view.state.selection.main;
-        const seed = propsRef.current.searchQuery;
-        if (seed && selection.empty && !searchPanelOpen(view.state)) {
-          view.dispatch({ effects: setSearchQuery.of(new SearchQuery({ search: seed })) });
-        }
-        openSearchPanel(view);
-        propsRef.current.onSearchOpen?.();
-        propsRef.current.onSelectionMenu(null);
-        if (replace) {
-          requestAnimationFrame(() => {
-            const input = view.dom.querySelector<HTMLInputElement>('.cm-search input[name="replace"]');
-            input?.focus();
-            input?.select();
-          });
-        }
+        toggleNoteSearch(view, replace);
       },
       focus: (position) => {
         const view = viewRef.current;
