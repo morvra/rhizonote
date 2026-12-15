@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { Note, Folder, SortField, SortDirection } from '../types';
-import { FileText, Bookmark, Plus, Search, Trash2, Folder as FolderIcon, FolderOpen, ChevronRight, ChevronDown, Settings, Edit2, RotateCcw, AlertTriangle, X, LayoutGrid, Calendar } from 'lucide-react';
+import { Bookmark, Plus, Search, Trash2, Folder as FolderIcon, FolderOpen, ChevronRight, ChevronDown, Settings, Edit2, RotateCcw, AlertTriangle, X, LayoutGrid, Calendar } from 'lucide-react';
 import { useDebouncedValue } from '../utils/useDebouncedValue';
 
 // HTML5 drag-and-drop is desktop-only; on touch it fights long-press.
