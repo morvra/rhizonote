@@ -444,6 +444,44 @@ function moveVertical(forward: boolean, extend: boolean) {
   };
 }
 
+// Clicking in the empty space right of a line's displayed end should put
+// the cursor at the source line end. Without this, previewed constructs
+// (a Markdown link's hidden "](url)", an image's source) map that click
+// to a position inside the hidden syntax. Only the line's last visual
+// row counts, so clicking right of a wrapped row keeps default mapping.
+function lineEndClickPos(view: EditorView, event: MouseEvent): number | null {
+  if (event.button !== 0) return null;
+  const target = event.target as HTMLElement;
+  if (target.closest('.cm-panels, [data-link-title], [data-url], input, button')) return null;
+  const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
+  if (pos === null) return null;
+  const line = view.state.doc.lineAt(pos);
+  const endCoords = view.coordsAtPos(line.to);
+  if (!endCoords) return null;
+  if (event.clientY < endCoords.top || event.clientY > endCoords.bottom) return null;
+  if (event.clientX <= endCoords.right) return null;
+  return line.to;
+}
+
+const lineEndMouseSelection = EditorView.mouseSelectionStyle.of((view, event) => {
+  const startPos = lineEndClickPos(view, event);
+  if (startPos === null) return null;
+  const startSelection = view.state.selection.main;
+  return {
+    get(curEvent: MouseEvent, extend: boolean) {
+      if (curEvent === event) {
+        return extend
+          ? EditorSelection.single(startSelection.anchor, startPos)
+          : EditorSelection.single(startPos, startPos);
+      }
+      const endPos = view.posAtCoords({ x: curEvent.clientX, y: curEvent.clientY });
+      if (endPos === null) return EditorSelection.single(startPos, startPos);
+      return EditorSelection.single(startPos, endPos);
+    },
+    update() { return false; },
+  };
+});
+
 const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProps>(
   (props, ref) => {
     const rootRef = useRef<HTMLDivElement>(null);
@@ -720,6 +758,7 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
           flashLineField,
           editingActiveField,
           decorationPlugin,
+          lineEndMouseSelection,
           Prec.highest(
             keymap.of([
               {
