@@ -8,12 +8,16 @@ interface GridViewProps {
   onSelectNote: (id: string, query?: string) => void;
   showPublishFeature?: boolean;
   paneIndex?: number;
+  // Bumped when All Notes is opened explicitly (button/shortcut):
+  // start at the top instead of restoring the saved position.
+  scrollResetSeq?: number;
 }
 
 // Session-only All Notes scroll positions, per pane. Restored when
 // returning from a note, but only for the same search/sort/filter view;
 // not persisted across reloads.
 const savedGridScroll = new Map<number, { viewKey: string; scrollTop: number }>();
+const handledResetSeq = new Map<number, number>();
 
 const getThumbnail = (content: string): string | null => {
   if (!content) return null;
@@ -87,7 +91,7 @@ const NoteCard: React.FC<{ note: Note; onSelect: () => void }> = ({ note, onSele
   );
 };
 
-const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFeature = false, paneIndex = 0 }) => {
+const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFeature = false, paneIndex = 0, scrollResetSeq = 0 }) => {
   // Search / sort / published filter persist across note navigation and
   // reloads (localStorage), restored on mount.
   const [savedView] = useState(() => {
@@ -132,6 +136,13 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
   // Restore the saved scroll position once on mount. Notes may still be
   // loading, so retry briefly; user scrolling cancels the retries.
   useEffect(() => {
+    if (handledResetSeq.get(paneIndex) !== scrollResetSeq) {
+      // Opened explicitly: top of the list, no restore.
+      handledResetSeq.set(paneIndex, scrollResetSeq);
+      savedGridScroll.delete(paneIndex);
+      if (scrollRef.current) scrollRef.current.scrollTop = 0;
+      return;
+    }
     const saved = savedGridScroll.get(paneIndex);
     const container = scrollRef.current;
     if (!saved || !container || saved.viewKey !== viewKeyRef.current || saved.scrollTop <= 0) return;
@@ -152,6 +163,15 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
     // Mount only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Explicit open while already showing All Notes: back to the top.
+  const firstResetRef = useRef(true);
+  useEffect(() => {
+    if (firstResetRef.current) { firstResetRef.current = false; return; }
+    handledResetSeq.set(paneIndex, scrollResetSeq);
+    savedGridScroll.delete(paneIndex);
+    scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [scrollResetSeq, paneIndex]);
 
   const filteredNotes = useMemo(() => {
     // Active notes only

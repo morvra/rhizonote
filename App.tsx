@@ -364,6 +364,9 @@ export default function App() {
   // Edit/preview mode is per pane (not per Editor instance), so it survives
   // note switches while Editor itself remounts per note.
   const [paneModes, setPaneModes] = useState<('edit' | 'preview')[]>(['edit', 'edit']);
+  // Bumped on explicit All Notes opens so the grid starts at the top;
+  // back/forward returns keep the saved scroll position.
+  const [gridResetSeq, setGridResetSeq] = useState<number[]>([0, 0]);
   const [focusRequest, setFocusRequest] = useState<{ noteId: string; target: 'title' | 'body'; position?: 'start' | 'end'; seq: number } | null>(null);
 
   const activeNoteId = panes[activePaneIndex];
@@ -973,6 +976,11 @@ export default function App() {
   };
 
   const handleOpenGridView = () => {
+      setGridResetSeq(prev => {
+          const next = [...prev];
+          next[activePaneIndex] = (next[activePaneIndex] || 0) + 1;
+          return next;
+      });
       openNote(VIEW_GRID);
   };
 
@@ -1734,6 +1742,7 @@ export default function App() {
                 onSelectNote={(id, query) => openNote(id, query)}
                 showPublishFeature={showPublishFeature}
                 paneIndex={paneIndex}
+                scrollResetSeq={gridResetSeq[paneIndex] || 0}
               />
           );
       }
