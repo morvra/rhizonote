@@ -673,3 +673,16 @@ body {
   border-color: var(--rz-border-2);
   color: var(--rz-text);
 }
+/* Title textarea height is set from scrollHeight in JS; when the theme
+   enlarges the title font that inline height is stale, so guarantee at
+   least one full line plus the underline padding. */
+.theme-rhizoroji .note-title-input {
+  min-height: calc(1.75rem * 1.4 + 0.5rem + 2px);
+  box-sizing: border-box;
+}
+.theme-rhizoroji.dark .dark\:bg-indigo-600\/20 {
+  background-color: var(--rz-accent-soft);
+}
+.theme-rhizoroji.dark .border-indigo-500 {
+  border-color: var(--rz-accent);
+}

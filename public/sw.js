@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rhizonote-v3.8.77';
+const CACHE_NAME = 'rhizonote-v3.8.78';
 
 // Install event: Pre-cache critical assets (App Shell)
 // Note: Since filenames are hashed in Vite, we only explicitly cache the entry points.
