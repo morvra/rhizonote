@@ -252,7 +252,28 @@ export const renderMarkdown = (content: string, existingTitles?: Set<string>) =>
         }
 
         if (line.trim() === '') {
-            html += '<br>';
+            // Blank lines only separate paragraphs. Around block elements
+            // (headings, lists, quotes, images, hr, tables, code) the
+            // blocks' own margins provide the spacing, matching Rhizoroji,
+            // so no <br> is emitted there.
+            const isBlockLine = (l: string) =>
+                /^#{1,3} /.test(l) ||
+                /^> /.test(l) ||
+                /^\s*[-*]\s/.test(l) ||
+                /^\s*\d+\.\s/.test(l) ||
+                /^\s*!\[[^\]]*\]\([^)]+\)\s*$/.test(l) ||
+                l.trim() === '---' || l.trim() === '***' ||
+                l.trim().startsWith('```') ||
+                (l.trim().startsWith('|') && (l.trim().endsWith('|') || l.trim().length > 2));
+            let prev = i - 1;
+            while (prev >= 0 && lines[prev].trim() === '') prev--;
+            let next = i + 1;
+            while (next < lines.length && lines[next].trim() === '') next++;
+            const prevIsPara = prev >= 0 && !isBlockLine(lines[prev]);
+            const nextIsPara = next < lines.length && !isBlockLine(lines[next]);
+            if (prevIsPara && nextIsPara) {
+                html += '<br>';
+            }
             continue;
         }
 

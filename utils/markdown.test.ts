@@ -91,6 +91,13 @@ describe('renderMarkdown', () => {
     );
   });
 
+  it('emits <br> for blank lines only between paragraphs', () => {
+    expect(renderMarkdown('a\n\nb').__html).toContain('<br>');
+    expect(renderMarkdown('a\n\n## head\n\nb').__html).not.toContain('<br>');
+    expect(renderMarkdown('a\n\n- item\n\nb').__html).not.toContain('<br>');
+    expect(renderMarkdown('\n\na\n\n').__html).not.toContain('<br>');
+  });
+
   it('renders lists, blockquotes and horizontal rules', () => {
     const { __html } = renderMarkdown('- item\n> quote\n---');
     expect(__html).toContain('list-disc');
