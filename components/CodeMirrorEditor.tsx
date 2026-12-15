@@ -256,6 +256,10 @@ function buildDecorations(view: EditorView, ctx: DecorationContext): DecorationS
             }
             break;
           case 'wiki': {
+            // On the cursor line links are plain text: no color, underline,
+            // or click target while editing the line. Off the line they
+            // render as links again (ghost links regain their red tint).
+            if (cursorOnLine) break;
             const exists = token.title !== undefined && ctx.existingTitles.has(token.title);
             add(
               from,
@@ -269,6 +273,7 @@ function buildDecorations(view: EditorView, ctx: DecorationContext): DecorationS
           }
           case 'link':
           case 'url':
+            if (cursorOnLine) break;
             add(
               from,
               to,
