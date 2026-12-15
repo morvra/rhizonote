@@ -8,6 +8,11 @@ body {
   overscroll-behavior: none;
 }
 
+body {
+  font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", "Noto Sans JP", system-ui, -apple-system, sans-serif;
+  font-feature-settings: "palt";
+}
+
 /* iOS applies a scroll-edge blur band at the top of the screen in PWAs.
    Push the whole UI below it on phone/tablet widths.
    Fixed positioning keeps the header pinned: with plain 100vh, iOS

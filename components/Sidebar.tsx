@@ -484,7 +484,7 @@ const FolderItem: React.FC<{
         }}
         style={noSelectStyle}
       >
-        <div className="flex items-center gap-1 font-semibold text-sm md:text-xs uppercase tracking-wide pointer-events-none w-full">
+        <div className="flex items-center gap-1 font-semibold text-sm md:text-xs pointer-events-none w-full">
           {isExpanded 
             ? <ChevronDown className="w-4 h-4 md:w-3.5 md:h-3.5 shrink-0" /> 
             : <ChevronRight className="w-4 h-4 md:w-3.5 md:h-3.5 shrink-0" />
