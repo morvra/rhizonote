@@ -245,6 +245,11 @@ function buildDecorations(view: EditorView, ctx: DecorationContext): DecorationS
       const level = headingLevel(text);
       if (level > 0) {
         builder.add(line.from, line.from, Decoration.line({ class: `cm-heading cm-heading-${level}` }));
+        builder.add(
+          line.from,
+          line.from + level,
+          Decoration.mark({ class: 'cm-heading-marker' }),
+        );
       }
       if (/^\s*>/.test(text)) {
         builder.add(line.from, line.from, Decoration.line({ class: 'cm-quote-line' }));

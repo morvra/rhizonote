@@ -698,6 +698,11 @@ body {
   background: var(--rz-accent-soft);
 }
 .theme-rhizoroji .cm-editor .cm-heading { color: var(--rz-text); }
+.theme-rhizoroji .cm-editor .cm-heading-marker {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color: var(--rz-accent-2);
+  font-weight: 400;
+}
 .theme-rhizoroji .cm-editor .cm-wiki-link {
   color: var(--rz-accent);
   text-decoration: none;
@@ -709,7 +714,10 @@ body {
   text-underline-offset: 3px;
 }
 .theme-rhizoroji .cm-editor .cm-task-checkbox { accent-color: var(--rz-accent); }
-.theme-rhizoroji .cm-editor .cm-quote-line { color: var(--rz-text-2); }
+.theme-rhizoroji .cm-editor .cm-quote-line {
+  color: var(--rz-text-2);
+  font-style: normal;
+}
 .theme-rhizoroji .cm-editor .cm-panels-top {
   background: var(--rz-bg-2);
   border-bottom-color: var(--rz-border);
@@ -735,4 +743,13 @@ body {
 .theme-rhizoroji .shadow-indigo-600\/30 {
   --tw-shadow-color: rgba(76, 112, 54, 0.3);
   --tw-shadow: var(--tw-shadow-colored);
+}
+.theme-rhizoroji .cm-editor .cm-codeblock-line {
+  font-family: 'Courier New', monospace;
+  background: var(--rz-code-bg);
+  color: var(--rz-code-text);
+}
+.theme-rhizoroji .cm-editor .cm-inline-code {
+  background: var(--rz-bg-3);
+  color: var(--rz-text);
 }
