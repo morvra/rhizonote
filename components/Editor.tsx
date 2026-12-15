@@ -728,50 +728,20 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
           }
 
           if (relatedNotes.length > 0) {
+              // 同じノートは関連リンク全体で1回だけ出す。
               // Directと重なるもの・他グループに出たものは出さない（最初のグループだけ）。
-              // ただしゴースト見出しのグループは例外で、そのリンクを書いてる
-              // ノートを全部出す（AとBが[[X]]を共有してたらBがvia Xに出る）。
+              // ゴースト見出し（AとBが[[X]]を共有）でも同じで、Bがまだ
+              // どこにも出ていなければvia Xに出る。
               const unique = relatedNotes
-                  .filter(n => !n.isGhost && (neighbor.isGhost || (!directTitles.has(n.title) && !assignedTitles.has(n.title))))
+                  .filter(n => !n.isGhost && !directTitles.has(n.title) && !assignedTitles.has(n.title))
                   .filter((n, i, self) => i === self.findIndex(s2 => s2.title === n.title))
                   .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-              if (!neighbor.isGhost) unique.forEach(n => assignedTitles.add(n.title));
+              unique.forEach(n => assignedTitles.add(n.title));
               if (unique.length > 0) {
                   hubs[neighbor.title] = unique;
               }
           }
       });
-
-      // 5. 実在しないリンク先（ゴースト）でも、複数のノートから
-      // リンクされていれば Related via の見出しとして出す。
-      // 条件: Directの近傍のどれかがそのゴーストへリンクしていて、
-      // 全体で2つ以上のノートがリンクしていること。
-      const existingTitles = new Set(activeAllNotes.map(n => n.title));
-      const ghostCandidates = new Set<string>();
-      sortedDirectNotes.forEach(({ note: neighbor }) => {
-          if (neighbor.isGhost) return;
-          getLinksFromMap(neighbor).forEach(link => {
-              if (link !== currentTitle && !existingTitles.has(link) && !directTitles.has(link)) {
-                  ghostCandidates.add(link);
-              }
-          });
-      });
-      const ghostGroups: { title: string; notes: Note[]; total: number }[] = [];
-      ghostCandidates.forEach(ghostTitle => {
-          const linking = activeAllNotes.filter(n =>
-              n.id !== currentId && getLinksFromMap(n).includes(ghostTitle)
-          );
-          if (linking.length < 2) return;
-          const nonDirect = linking.filter(n => !directTitles.has(n.title) && !assignedTitles.has(n.title));
-          const cards = (nonDirect.length > 0 ? nonDirect : linking)
-              .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-          ghostGroups.push({ title: ghostTitle, notes: cards, total: linking.length });
-      });
-      ghostGroups
-          .sort((a, b) => b.total - a.total || a.title.localeCompare(b.title))
-          .forEach(g => {
-              if (!hubs[g.title]) hubs[g.title] = g.notes;
-          });
 
       return {
           direct: sortedDirectNotes,
@@ -2065,7 +2035,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                                 {(Object.entries(networkData.hubs) as [string, Note[]][]).map(([hubTitle, connectedNotes]) => (
                                     <div key={hubTitle} className="">
                                         <div 
-                                            className="inline-flex items-center gap-1.5 px-2 py-1 mb-3 rounded text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer hover:underline"
+                                            className="inline-flex items-center gap-1.5 px-2 py-1 mb-1 rounded text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer hover:underline"
                                             onClick={() => onLinkClick(hubTitle)}
                                         >
                                             <Link2 size={14} className="text-indigo-400 dark:text-indigo-500" />
