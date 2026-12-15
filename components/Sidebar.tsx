@@ -196,11 +196,11 @@ const NoteItem: React.FC<NoteItemProps> = ({
       style={noSelectStyle}
     >
       <div className="flex flex-col w-full overflow-hidden">
-        <div className="flex items-center gap-2 truncate w-full pl-9">
+        <div className="flex items-center gap-2 truncate w-full pl-[18px]">
             <span className={`text-sm md:text-xs truncate font-medium ${isTrash ? 'line-through text-slate-400' : ''}`}>{note.title || 'Untitled'}</span>
         </div>
         {searchSnippet && (
-            <div className="text-[10px] text-slate-400 dark:text-slate-500 pl-9 truncate w-full opacity-80">
+            <div className="text-[10px] text-slate-400 dark:text-slate-500 pl-[18px] truncate w-full opacity-80">
                 {searchSnippet}
             </div>
         )}
