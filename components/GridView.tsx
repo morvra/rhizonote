@@ -7,7 +7,13 @@ interface GridViewProps {
   notes: Note[];
   onSelectNote: (id: string, query?: string) => void;
   showPublishFeature?: boolean;
+  paneIndex?: number;
 }
+
+// Session-only All Notes scroll positions, per pane. Restored when
+// returning from a note, but only for the same search/sort/filter view;
+// not persisted across reloads.
+const savedGridScroll = new Map<number, { viewKey: string; scrollTop: number }>();
 
 const getThumbnail = (content: string): string | null => {
   if (!content) return null;
@@ -81,7 +87,7 @@ const NoteCard: React.FC<{ note: Note; onSelect: () => void }> = ({ note, onSele
   );
 };
 
-const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFeature = false }) => {
+const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFeature = false, paneIndex = 0 }) => {
   // Search / sort / published filter persist across note navigation and
   // reloads (localStorage), restored on mount.
   const [savedView] = useState(() => {
@@ -117,6 +123,34 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
     const handleScrollTop = () => scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
     window.addEventListener('rhizonote-scroll-top', handleScrollTop);
     return () => window.removeEventListener('rhizonote-scroll-top', handleScrollTop);
+  }, []);
+
+  const viewKey = JSON.stringify([debouncedSearch, sortField, sortDirection, showPublishedOnly]);
+  const viewKeyRef = useRef(viewKey);
+  viewKeyRef.current = viewKey;
+
+  // Restore the saved scroll position once on mount. Notes may still be
+  // loading, so retry briefly; user scrolling cancels the retries.
+  useEffect(() => {
+    const saved = savedGridScroll.get(paneIndex);
+    const container = scrollRef.current;
+    if (!saved || !container || saved.viewKey !== viewKeyRef.current || saved.scrollTop <= 0) return;
+    let cancelled = false;
+    const apply = () => {
+      if (!cancelled && scrollRef.current) scrollRef.current.scrollTop = saved.scrollTop;
+    };
+    requestAnimationFrame(apply);
+    const timers = [setTimeout(apply, 120), setTimeout(apply, 350)];
+    const cancel = () => { cancelled = true; };
+    container.addEventListener('pointerdown', cancel, { once: true });
+    container.addEventListener('wheel', cancel, { once: true });
+    return () => {
+      timers.forEach(clearTimeout);
+      container.removeEventListener('pointerdown', cancel);
+      container.removeEventListener('wheel', cancel);
+    };
+    // Mount only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const filteredNotes = useMemo(() => {
@@ -248,7 +282,16 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
             </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6 pb-32 md:pb-6" ref={scrollRef}>
+        <div
+            className="flex-1 overflow-y-auto p-6 pb-32 md:pb-6"
+            ref={scrollRef}
+            onScroll={(e) => {
+                savedGridScroll.set(paneIndex, {
+                    viewKey: viewKeyRef.current,
+                    scrollTop: e.currentTarget.scrollTop,
+                });
+            }}
+        >
             {pinnedNotes.length > 0 && (
                 <div className="max-w-7xl mx-auto mb-8">
                     <h3 className="flex items-center gap-1.5 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-3">

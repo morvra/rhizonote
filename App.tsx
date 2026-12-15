@@ -1729,10 +1729,11 @@ export default function App() {
   const renderPaneContent = (paneId: string | null, isActive: boolean, paneIndex: number) => {
       if (paneId === VIEW_GRID) {
           return (
-              <GridView 
-                notes={notes} 
-                onSelectNote={(id, query) => openNote(id, query)} 
+              <GridView
+                notes={notes}
+                onSelectNote={(id, query) => openNote(id, query)}
                 showPublishFeature={showPublishFeature}
+                paneIndex={paneIndex}
               />
           );
       }
