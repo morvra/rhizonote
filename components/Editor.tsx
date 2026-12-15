@@ -448,10 +448,14 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
       // Keyboard closed: sit above the floating footer on phones.
       // Keyboard open: sit directly above it. On iOS the layout viewport
       // may shrink with the keyboard, making keyboardInset 0 while the
-      // fixed bar already rests on the keyboard's top edge.
+      // fixed bar already rests on the keyboard's top edge. iOS also
+      // overlays its form accessory bar (prev/next/done) above the
+      // keyboard without shrinking the visual viewport, so clear it too.
+      const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent)
+        || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
       const closedOffset = window.innerWidth < 768 ? 74 : 12;
       const next = keyboardHeight > 100
-        ? `${keyboardInset + 8}px`
+        ? `${keyboardInset + (isIOS ? 40 : 8)}px`
         : `calc(env(safe-area-inset-bottom, 0px) + ${closedOffset}px)`;
       setSelectionBarBottom((prev) => (prev === next ? prev : next));
     };
@@ -2103,9 +2107,9 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                 {selectionMenu && (
                     <div
                         className={`
-                            flex items-center bg-white dark:bg-slate-800 shadow-xl border border-gray-200 dark:border-slate-700 gap-0.5 animate-in fade-in duration-100
+                            flex items-center bg-white dark:bg-slate-800 shadow-xl border border-gray-200 dark:border-slate-700 ${isCoarsePointer ? 'gap-1' : 'gap-0.5'} animate-in fade-in duration-100
                             ${isCoarsePointer
-                                ? 'fixed left-1/2 z-[60] rounded-full px-2 py-1.5 shadow-2xl -translate-x-1/2 bg-white/90 dark:bg-slate-800/90 backdrop-blur-xl'
+                                ? 'fixed left-1/2 z-[60] rounded-full px-2.5 py-2 shadow-2xl -translate-x-1/2 bg-white/90 dark:bg-slate-800/90 backdrop-blur-xl'
                                 : selectionMenu.showBelow
                                     ? 'absolute z-50 rounded-md p-1 -translate-x-1/2 mt-8 zoom-in-95'
                                     : 'absolute z-50 rounded-md p-1 -translate-x-1/2 -translate-y-full mt-[-10px] zoom-in-95'
@@ -2118,15 +2122,15 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                     >
                         {!selectionMenu.text.includes('\n') && (
                             <>
-                                <button onClick={() => handleWrapText('**')} className={`${isCoarsePointer ? 'p-2.5' : 'p-1.5 md:p-1'} text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-slate-700 rounded-full`} title="Bold"><Bold size={14} /></button>
-                                <button onClick={() => handleWrapText('*')} className={`${isCoarsePointer ? 'p-2.5' : 'p-1.5 md:p-1'} text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-slate-700 rounded-full`} title="Italic"><Italic size={14} /></button>
-                                <button onClick={() => handleWrapText('~~')} className={`${isCoarsePointer ? 'p-2.5' : 'p-1.5 md:p-1'} text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-slate-700 rounded-full`} title="Strikethrough"><Strikethrough size={14} /></button>
-                                <button onClick={() => handleWrapText('`')} className={`${isCoarsePointer ? 'p-2.5' : 'p-1.5 md:p-1'} text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-slate-700 rounded-full`} title="Code"><Code size={14} /></button>
-                                <button onClick={() => handleWrapText('[[')} className={`${isCoarsePointer ? 'p-2.5' : 'p-1.5 md:p-1'} text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-slate-700 rounded-full`} title="Link"><LinkIcon size={14} /></button>
+                                <button onClick={() => handleWrapText('**')} className={`${isCoarsePointer ? 'w-11 h-11 grid place-items-center' : 'p-1.5 md:p-1'} text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-slate-700 rounded-full`} title="Bold"><Bold size={isCoarsePointer ? 18 : 14} /></button>
+                                <button onClick={() => handleWrapText('*')} className={`${isCoarsePointer ? 'w-11 h-11 grid place-items-center' : 'p-1.5 md:p-1'} text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-slate-700 rounded-full`} title="Italic"><Italic size={isCoarsePointer ? 18 : 14} /></button>
+                                <button onClick={() => handleWrapText('~~')} className={`${isCoarsePointer ? 'w-11 h-11 grid place-items-center' : 'p-1.5 md:p-1'} text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-slate-700 rounded-full`} title="Strikethrough"><Strikethrough size={isCoarsePointer ? 18 : 14} /></button>
+                                <button onClick={() => handleWrapText('`')} className={`${isCoarsePointer ? 'w-11 h-11 grid place-items-center' : 'p-1.5 md:p-1'} text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-slate-700 rounded-full`} title="Code"><Code size={isCoarsePointer ? 18 : 14} /></button>
+                                <button onClick={() => handleWrapText('[[')} className={`${isCoarsePointer ? 'w-11 h-11 grid place-items-center' : 'p-1.5 md:p-1'} text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-slate-700 rounded-full`} title="Link"><LinkIcon size={isCoarsePointer ? 18 : 14} /></button>
                             </>
                         )}
                         {selectionMenu.text.includes('\n') && (
-                            <button onClick={handleExtractNote} className={`flex items-center gap-1.5 ${isCoarsePointer ? 'px-3 py-2.5 text-sm' : 'px-2 py-1.5 text-xs'} font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-slate-700 rounded-full`} title="Extract to New Note (Cmd+Shift+E)"><FilePlus size={14} /><span>Extract Note</span></button>
+                            <button onClick={handleExtractNote} className={`flex items-center gap-1.5 ${isCoarsePointer ? 'h-11 px-4 text-[15px]' : 'px-2 py-1.5 text-xs'} font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-slate-700 rounded-full`} title="Extract to New Note (Cmd+Shift+E)"><FilePlus size={isCoarsePointer ? 18 : 14} /><span>Extract Note</span></button>
                         )}
                         {!isCoarsePointer && (
                             <div className={`
