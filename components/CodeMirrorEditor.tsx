@@ -21,6 +21,7 @@ import {
 import {
   defaultKeymap,
   history,
+  historyField,
   historyKeymap,
   indentLess,
   indentMore,
@@ -40,6 +41,12 @@ import {
 import { Note } from '../types';
 import WikiLinkPopup from './WikiLinkPopup';
 import { cycleListMarker, headingLevel, imageOnlyLine, isCodeFence, tokenizeLine } from '../utils/editorTokens';
+import {
+  getEditorSession,
+  registerEditorMount,
+  saveEditorSessionState,
+  unregisterEditorMount,
+} from '../utils/editorSession';
 
 export interface SelectionMenuInfo {
   text: string;
@@ -69,6 +76,10 @@ interface CodeMirrorEditorProps {
   onSelectionChange?: (anchor: number, head: number) => void;
   onSearchOpen?: () => void;
   initialSelection?: { anchor: number; head: number } | null;
+  /** Restore the saved cursor/selection for this note (session-only).
+   *  False when opening via search/task/link jump, whose target wins.
+   *  Undo history is restored either way when the content matches. */
+  restoreSelection?: boolean;
   autoFocus?: boolean;
   existingTitles: Set<string>;
   currentNoteId?: string;
@@ -650,15 +661,9 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
       const initialSelection = propsRef.current.initialSelection;
       const clampInitial = (pos: number) =>
         Math.max(0, Math.min(pos, propsRef.current.value.length));
-      const state = EditorState.create({
-        doc: propsRef.current.value,
-        selection: initialSelection
-          ? {
-              anchor: clampInitial(initialSelection.anchor),
-              head: clampInitial(initialSelection.head),
-            }
-          : undefined,
-        extensions: [
+      const sessionNoteId = propsRef.current.currentNoteId;
+      const duplicateMount = sessionNoteId ? registerEditorMount(sessionNoteId) : false;
+      const extensions = [
           history(),
           search({
             top: true,
@@ -790,15 +795,73 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
               }
             }
           }),
-        ],
-      });
+      ];
+
+      // Restore this note's undo history (and selection, unless an explicit
+      // jump target wins) from earlier in the app session, but only when
+      // the content is exactly what the session was saved against.
+      let state: EditorState | null = null;
+      let restoredSelection = false;
+      if (sessionNoteId && !duplicateMount) {
+        const session = getEditorSession(sessionNoteId, propsRef.current.value);
+        if (session?.stateJson) {
+          try {
+            state = EditorState.fromJSON(
+              session.stateJson as Parameters<typeof EditorState.fromJSON>[0],
+              { extensions },
+              { history: historyField },
+            );
+            restoredSelection = true;
+          } catch {
+            state = null;
+          }
+        }
+      }
+      if (state && initialSelection) {
+        state = state.update({
+          selection: {
+            anchor: clampInitial(initialSelection.anchor),
+            head: clampInitial(initialSelection.head),
+          },
+        }).state;
+        restoredSelection = false;
+      } else if (state && !propsRef.current.restoreSelection && propsRef.current.searchQuery) {
+        const index = propsRef.current.value
+          .toLowerCase()
+          .indexOf(propsRef.current.searchQuery.toLowerCase());
+        if (index !== -1) {
+          state = state.update({
+            selection: { anchor: index, head: index + propsRef.current.searchQuery.length },
+          }).state;
+          restoredSelection = false;
+        }
+      }
+      if (!state) {
+        state = EditorState.create({
+          doc: propsRef.current.value,
+          selection: initialSelection
+            ? {
+                anchor: clampInitial(initialSelection.anchor),
+                head: clampInitial(initialSelection.head),
+              }
+            : undefined,
+          extensions,
+        });
+      }
 
       const view = new EditorView({ state, parent: rootRef.current });
       viewRef.current = view;
 
-      if (initialSelection || propsRef.current.autoFocus) {
+      if (initialSelection || restoredSelection || propsRef.current.autoFocus) {
         requestAnimationFrame(() => {
           if (viewRef.current !== view) return;
+          if (restoredSelection && propsRef.current.restoreSelection) {
+            view.dispatch({
+              effects: EditorView.scrollIntoView(view.state.selection.main.head, {
+                y: 'nearest',
+              }),
+            });
+          }
           if (initialSelection) {
             view.dispatch({
               effects: EditorView.scrollIntoView(clampInitial(initialSelection.head), {
@@ -860,6 +923,16 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
       view.dom.addEventListener('keydown', markEditing);
 
       return () => {
+        if (sessionNoteId) {
+          if (!duplicateMount) {
+            saveEditorSessionState(
+              sessionNoteId,
+              view.state.doc.toString(),
+              view.state.toJSON({ history: historyField }),
+            );
+          }
+          unregisterEditorMount(sessionNoteId);
+        }
         vv?.removeEventListener('resize', updateKeyboardClass);
         window.removeEventListener('resize', updateKeyboardClass);
         view.dom.removeEventListener('compositionend', onCompositionEnd);
@@ -884,7 +957,10 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
         view.dispatch({
           changes: { from: 0, to: current.length, insert: props.value },
           selection: { anchor: clamp(anchor), head: clamp(head) },
-          annotations: Transaction.userEvent.of('external'),
+          annotations: [
+            Transaction.userEvent.of('external'),
+            Transaction.addToHistory.of(false),
+          ],
         });
         lastEmittedRef.current = props.value;
       }

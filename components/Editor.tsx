@@ -6,6 +6,7 @@ const CodeMirrorEditor = React.lazy(() => import('./CodeMirrorEditor'));
 import { extractLinks, renderMarkdown } from '../utils/markdown';
 import { sanitizeNoteHtml } from '../utils/sanitize';
 import { cycleListMarker } from '../utils/editorTokens';
+import { getEditorSession, saveEditorSessionScroll } from '../utils/editorSession';
 import { Edit3, Eye, ExternalLink, RefreshCw, Bold, Italic, Strikethrough, Code, Link as LinkIcon, FilePlus, Link2, Info, AlertTriangle, Merge, Globe, Lock, MoreVertical, Trash2, Folder as FolderIcon, FolderOpen, ChevronDown, ArrowDownLeft, ArrowLeftRight, Bookmark, Search } from 'lucide-react';
 
 // フォルダの階層構造をフラットなリスト（インデント情報付き）に変換するヘルパー
@@ -343,6 +344,14 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
   const cmRef = useRef<CodeMirrorEditorHandle>(null);
   const editorRootRef = useRef<HTMLDivElement>(null);
   const pendingNoteSearchRef = useRef<boolean | null>(null);
+  // Ordinary opens restore the saved cursor/scroll for this note; opens via
+  // search, task/link jump, or an explicit body-focus request win instead.
+  const restoreSelectionRef = useRef(
+    !(highlightedLine && highlightedLine.noteId === note.id) &&
+      !searchQuery &&
+      !(focusRequest && focusRequest.noteId === note.id && focusRequest.target === 'body'),
+  );
+  const lastScrollTopRef = useRef(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   // The body editor unmounts in preview mode, so keep its selection here
   // and hand it back when editing resumes (Ctrl+E round-trip).
@@ -700,6 +709,41 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
     }, 50);
     return () => clearInterval(timer);
   }, [mode]);
+
+  // Restore/save this note's scroll position for the app session.
+  useEffect(() => {
+    if (!useCodeMirror) return;
+    const noteId = note.id;
+    let cancelled = false;
+    const container = scrollContainerRef.current;
+    if (restoreSelectionRef.current && container) {
+      const session = getEditorSession(noteId, note.content);
+      if (session?.scrollTop !== null && session?.scrollTop !== undefined) {
+        const target = session.scrollTop;
+        const apply = () => {
+          if (!cancelled && scrollContainerRef.current) {
+            scrollContainerRef.current.scrollTop = target;
+          }
+        };
+        requestAnimationFrame(apply);
+        const timers = [setTimeout(apply, 120), setTimeout(apply, 350)];
+        const cancel = () => { cancelled = true; };
+        container.addEventListener('pointerdown', cancel, { once: true });
+        container.addEventListener('wheel', cancel, { once: true });
+        return () => {
+          timers.forEach(clearTimeout);
+          container.removeEventListener('pointerdown', cancel);
+          container.removeEventListener('wheel', cancel);
+          saveEditorSessionScroll(noteId, latestContentRef.current, lastScrollTopRef.current);
+        };
+      }
+    }
+    return () => {
+      saveEditorSessionScroll(noteId, latestContentRef.current, lastScrollTopRef.current);
+    };
+    // Mount/unmount only: Editor remounts per note.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Ctrl+F / Ctrl+H open in-note search when focus is inside this editor
   // (including preview and the title), instead of the browser's find.
@@ -2099,7 +2143,11 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
       </div>
 
       {/* Editor / Preview Area */}
-      <div className="flex-1 overflow-y-auto" ref={scrollContainerRef}>
+      <div
+        className="flex-1 overflow-y-auto"
+        ref={scrollContainerRef}
+        onScroll={(e) => { lastScrollTopRef.current = e.currentTarget.scrollTop; }}
+      >
         <div className="flex flex-col min-h-full">
             {mode === 'edit' ? (
             <div className="relative w-full flex-1 min-h-[200px]" ref={containerRef}>
@@ -2116,6 +2164,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                     onSelectionChange={handleCodeMirrorSelectionChange}
                     onSearchOpen={() => setActiveSearchQuery('')}
                     initialSelection={savedBodySelectionRef.current}
+                    restoreSelection={restoreSelectionRef.current && !savedBodySelectionRef.current}
                     autoFocus={isActive && window.innerWidth >= 768}
                     existingTitles={existingTitles}
                     currentNoteId={note.id}
