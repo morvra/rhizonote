@@ -271,7 +271,25 @@ function buildDecorations(view: EditorView, ctx: DecorationContext): DecorationS
             );
             break;
           }
-          case 'link':
+          case 'link': {
+            if (cursorOnLine) break;
+            // Off the cursor line a Markdown link previews as its text
+            // only: hide the brackets and the URL, keep the text as the
+            // click target. The cursor line shows the full source plain.
+            const textFrom = from + 1;
+            const textTo = textFrom + (token.title?.length ?? 0);
+            builder.add(from, textFrom, Decoration.replace({}));
+            add(
+              textFrom,
+              textTo,
+              Decoration.mark({
+                class: 'cm-md-link',
+                attributes: { 'data-url': token.url || '' },
+              }),
+            );
+            builder.add(textTo, to, Decoration.replace({}));
+            break;
+          }
           case 'url':
             if (cursorOnLine) break;
             add(
