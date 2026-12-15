@@ -492,13 +492,24 @@ body {
   max-width: 760px;
   margin: 0 auto;
   padding: 1rem 1rem 3rem;
+  font-size: 1rem !important;
   line-height: 1.75;
   color: var(--rz-text);
 }
+/* Rhizonote emits one <p> per line plus <br> for blank lines, where
+   Rhizoroji uses <br> inside a paragraph and 1em between paragraphs.
+   Zero paragraph margins + a shortened blank-line <br> lands closest. */
 .theme-rhizoroji .reading-view p {
-  margin: 0 0 1em;
+  margin: 0;
   color: var(--rz-text);
   line-height: 1.75;
+}
+.theme-rhizoroji .reading-view > br {
+  font-size: 0.57em;
+  line-height: 1.75;
+}
+.theme-rhizoroji .reading-view p:has(+ li) {
+  margin-bottom: 0.25em;
 }
 .theme-rhizoroji .reading-view h1,
 .theme-rhizoroji .reading-view h2,
@@ -510,11 +521,15 @@ body {
   padding: 0;
   border-bottom: none;
   color: var(--rz-text);
+  font-weight: 700;
   line-height: 1.45;
 }
-.theme-rhizoroji .reading-view h1 { font-size: 1.6em; }
-.theme-rhizoroji .reading-view h2 { font-size: 1.4em; }
-.theme-rhizoroji .reading-view h3 { font-size: 1.2em; }
+.theme-rhizoroji .reading-view h1 { font-size: 2em; line-height: 1.4; }
+.theme-rhizoroji .reading-view h2 { font-size: 1.5em; }
+.theme-rhizoroji .reading-view h3 { font-size: 1.17em; }
+.theme-rhizoroji .reading-view h4 { font-size: 1em; }
+.theme-rhizoroji .reading-view h5 { font-size: 0.83em; }
+.theme-rhizoroji .reading-view h6 { font-size: 0.67em; }
 .theme-rhizoroji .reading-view h1::before,
 .theme-rhizoroji .reading-view h2::before,
 .theme-rhizoroji .reading-view h3::before,
@@ -559,7 +574,12 @@ body {
   position: relative;
   color: var(--rz-text);
   line-height: 1.75;
+  margin-top: 0;
+  margin-bottom: 0;
 }
+.theme-rhizoroji .reading-view li:not(li + li) { margin-top: 1rem; }
+.theme-rhizoroji .reading-view li:not(:has(+ li)) { margin-bottom: 1rem; }
+.theme-rhizoroji .reading-view p + li { margin-top: 0; }
 .theme-rhizoroji .reading-view li.list-disc::before {
   content: "-";
   position: absolute;
@@ -585,6 +605,7 @@ body {
   color: var(--rz-text);
   padding: 0.2rem 0.4rem;
   border-radius: 4px;
+  font-family: 'Courier New', monospace;
   font-size: 0.9em;
 }
 .theme-rhizoroji .reading-view pre {
@@ -592,7 +613,10 @@ body {
   color: var(--rz-code-text);
   padding: 1rem;
   border-radius: 8px;
+  overflow-x: auto;
   margin: 0.75rem 0;
+  font-size: 1rem;
+  line-height: 1.75;
 }
 .theme-rhizoroji .reading-view pre code {
   background: none;
@@ -600,6 +624,9 @@ body {
   padding: 0;
 }
 .theme-rhizoroji .reading-view img {
+  display: block;
+  max-width: 100%;
+  height: auto;
   border: none;
   border-radius: 4px;
   margin: 0.5rem 0;
@@ -608,17 +635,48 @@ body {
   border-top: 1px solid var(--rz-border);
   margin: 1.5rem 0;
 }
-.theme-rhizoroji .reading-view table { border-collapse: collapse; }
+.theme-rhizoroji .reading-view > div.overflow-x-auto {
+  margin: 0.75rem 0;
+  border: none;
+  border-radius: 0;
+  width: 100%;
+}
+.theme-rhizoroji .reading-view table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 1rem;
+  text-align: left;
+}
 .theme-rhizoroji .reading-view th,
 .theme-rhizoroji .reading-view td {
-  border-color: var(--rz-border);
+  border: 1px solid var(--rz-border);
+  padding: 0.5rem 1rem;
+  text-align: left;
   color: var(--rz-text);
+  white-space: normal;
 }
 .theme-rhizoroji .reading-view thead,
 .theme-rhizoroji .reading-view tbody {
   background: transparent;
 }
-.theme-rhizoroji .reading-view th { background: var(--rz-bg-3); }
+.theme-rhizoroji .reading-view th {
+  background: var(--rz-bg-3);
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.theme-rhizoroji .reading-view strong {
+  color: var(--rz-text);
+  font-weight: 700;
+}
+.theme-rhizoroji .reading-view del { color: var(--rz-text-3); }
+.theme-rhizoroji .reading-view > div.flex {
+  margin-top: 0.25rem;
+  margin-bottom: 0.25rem;
+}
+.theme-rhizoroji .reading-view > div.flex input[type='checkbox'] {
+  margin-top: 0.25rem;
+}
 .theme-rhizoroji .reading-view input[type='checkbox'] {
   accent-color: var(--rz-accent);
 }
