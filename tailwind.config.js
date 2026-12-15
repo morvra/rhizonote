@@ -9,7 +9,11 @@ export default {
     './utils/**/*.{ts,tsx}',
   ],
   theme: {
-    extend: {},
+    extend: {
+      fontFamily: {
+        sans: ['"LINE Seed JP"', '"Noto Sans JP"', '"Hiragino Sans"', '"Yu Gothic"', 'system-ui', '-apple-system', 'sans-serif'],
+      },
+    },
   },
   plugins: [],
 };
