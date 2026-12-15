@@ -479,28 +479,19 @@ body {
 }
 .theme-rhizoroji .related-card img { border-radius: 0; }
 
-/* Article-like header + Reading view, mirroring a Rhizoroji note page. */
+/* Header and related section keep their original layout; only colors change. */
 .theme-rhizoroji .editor-header {
-  background: transparent;
-  border-bottom: none;
-  width: 100%;
-  max-width: 760px;
-  margin: 0 auto;
-  padding: 2rem 1rem 0.5rem;
+  background: var(--rz-bg-2);
+  border-bottom-color: var(--rz-border);
 }
 .theme-rhizoroji .note-title-input {
-  font-family: "LINE Seed JP", "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif;
-  font-size: 1.75rem;
-  line-height: 1.4;
   color: var(--rz-text);
-  border-bottom: 2px solid var(--rz-accent-2);
-  padding-bottom: 0.5rem;
 }
 .theme-rhizoroji .reading-view {
   font-family: "LINE Seed JP", "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif;
   max-width: 760px;
   margin: 0 auto;
-  padding: 0.5rem 1rem 3rem;
+  padding: 1rem 1rem 3rem;
   line-height: 1.75;
   color: var(--rz-text);
 }
@@ -632,12 +623,8 @@ body {
   accent-color: var(--rz-accent);
 }
 .theme-rhizoroji .related-section {
-  background: transparent;
-  border-top: 1px solid var(--rz-border);
-  width: 100%;
-  max-width: 760px;
-  margin-left: auto;
-  margin-right: auto;
+  background: var(--rz-bg-3);
+  border-top-color: var(--rz-border);
 }
 
 /* Editing view accents follow the same palette. */
@@ -672,13 +659,6 @@ body {
   background: var(--rz-bg-3);
   border-color: var(--rz-border-2);
   color: var(--rz-text);
-}
-/* Title textarea height is set from scrollHeight in JS; when the theme
-   enlarges the title font that inline height is stale, so guarantee at
-   least one full line plus the underline padding. */
-.theme-rhizoroji .note-title-input {
-  min-height: calc(1.75rem * 1.4 + 0.5rem + 2px);
-  box-sizing: border-box;
 }
 .theme-rhizoroji.dark .dark\:bg-indigo-600\/20 {
   background-color: var(--rz-accent-soft);
