@@ -6,7 +6,7 @@ const CodeMirrorEditor = React.lazy(() => import('./CodeMirrorEditor'));
 import { extractLinks, renderMarkdown } from '../utils/markdown';
 import { sanitizeNoteHtml } from '../utils/sanitize';
 import { cycleListMarker } from '../utils/editorTokens';
-import { Edit3, Eye, ExternalLink, RefreshCw, Bold, Italic, Strikethrough, Code, Link as LinkIcon, FilePlus, Link2, Info, AlertTriangle, Merge, Globe, Lock, MoreVertical, Trash2, Folder as FolderIcon, FolderOpen, ChevronDown, ArrowDownLeft, ArrowLeftRight } from 'lucide-react';
+import { Edit3, Eye, ExternalLink, RefreshCw, Bold, Italic, Strikethrough, Code, Link as LinkIcon, FilePlus, Link2, Info, AlertTriangle, Merge, Globe, Lock, MoreVertical, Trash2, Folder as FolderIcon, FolderOpen, ChevronDown, ArrowDownLeft, ArrowLeftRight, Bookmark } from 'lucide-react';
 
 // フォルダの階層構造をフラットなリスト（インデント情報付き）に変換するヘルパー
 const getFolderOptions = (folders: Folder[], parentId: string | null = null, depth = 0): { id: string | null, name: string, depth: number }[] => {
@@ -50,6 +50,7 @@ interface EditorProps {
   editorEngine?: 'legacy' | 'codemirror';
   publishSiteUrl?: string;
   onDeleteNote?: (id: string) => void;
+  onToggleBookmark?: (id: string) => void;
 }
 
 // Helper to highlight search terms
@@ -337,7 +338,7 @@ const NoteCard: React.FC<NoteCardProps> = ({ note, onLinkClick, direction = null
 };
 
 
-const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLinkClick, onRefactorLinks, onCreateNoteWithContent, onMergeNotes, fontSize, isActive = true, highlightedLine, searchQuery, showPublishFeature = false, mode, onModeChange, focusRequest, editorEngine = 'codemirror', publishSiteUrl, onDeleteNote }) => {
+const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLinkClick, onRefactorLinks, onCreateNoteWithContent, onMergeNotes, fontSize, isActive = true, highlightedLine, searchQuery, showPublishFeature = false, mode, onModeChange, focusRequest, editorEngine = 'codemirror', publishSiteUrl, onDeleteNote, onToggleBookmark }) => {
   const useCodeMirror = editorEngine === 'codemirror';
   const cmRef = useRef<CodeMirrorEditorHandle>(null);
   // Mode lives in App (per pane) so it survives note switches, while this
@@ -1689,6 +1690,15 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                                             {getCleanCharCount(displayContent).toLocaleString()}
                                          </span>
                                     </div>
+                                    {onToggleBookmark && (
+                                        <button
+                                            onClick={() => onToggleBookmark(note.id)}
+                                            className="flex items-center gap-2 w-full mt-3 px-2 py-2 text-sm text-slate-700 dark:text-slate-200 hover:bg-gray-50 dark:hover:bg-slate-800 rounded transition-colors"
+                                        >
+                                            <Bookmark size={16} className={note.isBookmarked ? 'fill-current text-indigo-500' : ''} />
+                                            <span>{note.isBookmarked ? 'Remove Bookmark' : 'Add Bookmark'}</span>
+                                        </button>
+                                    )}
                                     {onDeleteNote && (
                                         <button
                                             onClick={() => { setShowMobileMenu(false); onDeleteNote(note.id); }}
@@ -1785,6 +1795,17 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                                             </div>
                                         </div>
 
+                                        {onToggleBookmark && (
+                                            <div className="pt-2 border-t border-gray-100 dark:border-slate-800">
+                                                <button
+                                                    onClick={() => onToggleBookmark(note.id)}
+                                                    className="flex items-center gap-2 w-full px-2 py-1.5 text-sm text-slate-700 dark:text-slate-200 hover:bg-gray-50 dark:hover:bg-slate-800 rounded transition-colors"
+                                                >
+                                                    <Bookmark size={14} className={note.isBookmarked ? 'fill-current text-indigo-500' : ''} />
+                                                    <span>{note.isBookmarked ? 'Remove Bookmark' : 'Add Bookmark'}</span>
+                                                </button>
+                                            </div>
+                                        )}
                                         {onDeleteNote && (
                                             <div className="pt-2 border-t border-gray-100 dark:border-slate-800">
                                                 <button

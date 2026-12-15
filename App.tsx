@@ -1754,6 +1754,7 @@ export default function App() {
                 editorEngine={editorEngine}
                 publishSiteUrl={publishSiteUrl}
                 onDeleteNote={handleDeleteNote}
+                onToggleBookmark={handleToggleBookmark}
             />
           );
       }
