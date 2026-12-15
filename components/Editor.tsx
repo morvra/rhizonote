@@ -45,7 +45,7 @@ interface EditorProps {
   searchQuery?: string;
   showPublishFeature?: boolean;
   mode: 'edit' | 'preview';
-  onModeChange: (mode: 'edit' | 'preview') => void;
+  onModeChange: (mode: 'edit' | 'preview' | ((prev: 'edit' | 'preview') => 'edit' | 'preview')) => void;
   focusRequest?: { noteId: string; target: 'title' | 'body'; position?: 'start' | 'end'; seq: number } | null;
   editorEngine?: 'legacy' | 'codemirror';
   publishSiteUrl?: string;
@@ -341,12 +341,35 @@ const NoteCard: React.FC<NoteCardProps> = ({ note, onLinkClick, direction = null
 const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLinkClick, onRefactorLinks, onCreateNoteWithContent, onMergeNotes, fontSize, isActive = true, highlightedLine, searchQuery, showPublishFeature = false, mode, onModeChange, focusRequest, editorEngine = 'codemirror', publishSiteUrl, onDeleteNote, onToggleBookmark }) => {
   const useCodeMirror = editorEngine === 'codemirror';
   const cmRef = useRef<CodeMirrorEditorHandle>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  // The body editor unmounts in preview mode, so keep its selection here
+  // and hand it back when editing resumes (Ctrl+E round-trip).
+  const savedBodySelectionRef = useRef<{
+    anchor: number;
+    head: number;
+    direction?: 'forward' | 'backward' | 'none';
+  } | null>(null);
+  const captureBodySelection = () => {
+      if (useCodeMirror) {
+          const selection = cmRef.current?.getSelection();
+          if (selection) savedBodySelectionRef.current = selection;
+      } else if (textareaRef.current) {
+          savedBodySelectionRef.current = {
+              anchor: textareaRef.current.selectionStart,
+              head: textareaRef.current.selectionEnd,
+              direction: textareaRef.current.selectionDirection,
+          };
+      }
+  };
   // Mode lives in App (per pane) so it survives note switches, while this
   // component remounts per note (keyed in App) to avoid stale local state.
   const setMode = (next: 'edit' | 'preview' | ((prev: 'edit' | 'preview') => 'edit' | 'preview')) => {
-      onModeChange(typeof next === 'function' ? next(mode) : next);
+      captureBodySelection();
+      // Pass updater functions through so App resolves them against the
+      // latest pane mode. Resolving here against `mode` breaks toggling
+      // from long-lived listeners (e.g. Ctrl+E) whose closure is stale.
+      onModeChange(next);
   };
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const titleRef = useRef<HTMLTextAreaElement | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
@@ -803,12 +826,41 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
   }, [note.id]);
 
   useEffect(() => {
+    if (mode === 'preview') {
+        setSelectionMenu(null);
+        setShowPopup(false);
+        return;
+    }
+    if (!isActive) return;
     // On mobile, don't autofocus when navigating between notes: the
     // on-screen keyboard would pop up on every random/link jump.
     // Explicit creation focus goes through focusRequest instead.
-    if (mode === 'edit' && isActive && window.innerWidth >= 768) {
-        if (useCodeMirror) cmRef.current?.focus();
-        else textareaRef.current?.focus();
+    const shouldFocus = window.innerWidth >= 768;
+    if (useCodeMirror) {
+        // Selection is restored via initialSelection on mount; this covers
+        // the already-mounted editor (pane switch back).
+        if (shouldFocus) cmRef.current?.focus();
+    } else if (textareaRef.current) {
+        if (shouldFocus) textareaRef.current.focus();
+        const saved = savedBodySelectionRef.current;
+        if (saved) {
+            const length = textareaRef.current.value.length;
+            const anchor = Math.max(0, Math.min(saved.anchor, length));
+            const head = Math.max(0, Math.min(saved.head, length));
+            const direction = saved.direction ?? (anchor > head ? 'backward' : 'forward');
+            textareaRef.current.setSelectionRange(
+                Math.min(anchor, head),
+                Math.max(anchor, head),
+                direction,
+            );
+            setCursorIndex(head);
+            prevSelectionRef.current = head;
+            const line = textareaRef.current.value.substring(0, head).split('\n').length - 1;
+            setCurrentLineIndex(line);
+            backdropRef.current
+                ?.querySelector(`[data-line="${line}"]`)
+                ?.scrollIntoView({ block: 'nearest' });
+        }
     }
   }, [mode, isActive, useCodeMirror]);
 
@@ -872,12 +924,14 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
             const line = displayContent.substring(0, start).split('\n').length - 1;
             setCurrentLineIndex(line);
             prevSelectionRef.current = start;
+            savedBodySelectionRef.current = { anchor: start, head: end, direction: 'forward' };
             pendingSelectionRef.current = null;
             pendingCursorRef.current = null;
         } else if (pendingCursorRef.current !== null) {
             textareaRef.current.setSelectionRange(pendingCursorRef.current, pendingCursorRef.current);
             const pos = pendingCursorRef.current;
             prevSelectionRef.current = pos;
+            savedBodySelectionRef.current = { anchor: pos, head: pos, direction: 'none' };
             const line = displayContent.substring(0, pos).split('\n').length - 1;
             setCurrentLineIndex(line);
             pendingCursorRef.current = null;
@@ -933,6 +987,11 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
     
     setCursorIndex(newCursorPos);
     prevSelectionRef.current = newCursorPos;
+    savedBodySelectionRef.current = {
+        anchor: e.target.selectionStart,
+        head: e.target.selectionEnd,
+        direction: e.target.selectionDirection,
+    };
     const line = newVal.substring(0, newCursorPos).split('\n').length - 1;
     setCurrentLineIndex(line);
     setSelectionMenu(null);
@@ -1007,6 +1066,11 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
     if (!textareaRef.current || !containerRef.current) return;
     const start = textareaRef.current.selectionStart;
     const end = textareaRef.current.selectionEnd;
+    savedBodySelectionRef.current = {
+        anchor: start,
+        head: end,
+        direction: textareaRef.current.selectionDirection,
+    };
     if (start !== end) {
         const text = displayContent.substring(start, end);
         let top = 0;
@@ -1485,6 +1549,10 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
     setCursorIndex(cursor);
   };
 
+  const handleCodeMirrorSelectionChange = (anchor: number, head: number) => {
+    savedBodySelectionRef.current = { anchor, head };
+  };
+
   const handleCodeMirrorSelectionMenu = (info: SelectionMenuInfo | null) => {
     if (!info || !containerRef.current) {
       setSelectionMenu((prev) => (prev === null ? prev : null));
@@ -1917,6 +1985,9 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                     onLinkClick={onLinkClick}
                     onExtractNote={handleCodeMirrorExtract}
                     onSelectionMenu={handleCodeMirrorSelectionMenu}
+                    onSelectionChange={handleCodeMirrorSelectionChange}
+                    initialSelection={savedBodySelectionRef.current}
+                    autoFocus={isActive && window.innerWidth >= 768}
                     existingTitles={existingTitles}
                     currentNoteId={note.id}
                     linkCandidates={linkCandidates}

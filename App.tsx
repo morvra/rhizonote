@@ -1760,7 +1760,7 @@ export default function App() {
                 mode={paneModes[paneIndex]}
                 onModeChange={(mode) => setPaneModes(prev => {
                     const next = [...prev];
-                    next[paneIndex] = mode;
+                    next[paneIndex] = typeof mode === 'function' ? mode(prev[paneIndex]) : mode;
                     return next;
                 })}
                 focusRequest={focusRequest}

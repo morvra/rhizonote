@@ -43,6 +43,7 @@ export interface SelectionMenuInfo {
 
 export interface CodeMirrorEditorHandle {
   focus: (position?: 'start' | 'end') => void;
+  getSelection: () => { anchor: number; head: number } | null;
   insertText: (text: string) => void;
   replaceRange: (start: number, end: number, text: string, cursor?: number) => void;
 }
@@ -55,6 +56,9 @@ interface CodeMirrorEditorProps {
   /** Create a note from selected text; return its title, or null to abort. */
   onExtractNote?: (text: string) => string | null;
   onSelectionMenu: (info: SelectionMenuInfo | null) => void;
+  onSelectionChange?: (anchor: number, head: number) => void;
+  initialSelection?: { anchor: number; head: number } | null;
+  autoFocus?: boolean;
   existingTitles: Set<string>;
   currentNoteId?: string;
   linkCandidates: Note[];
@@ -523,8 +527,17 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
         return true;
       };
 
+      const initialSelection = propsRef.current.initialSelection;
+      const clampInitial = (pos: number) =>
+        Math.max(0, Math.min(pos, propsRef.current.value.length));
       const state = EditorState.create({
         doc: propsRef.current.value,
+        selection: initialSelection
+          ? {
+              anchor: clampInitial(initialSelection.anchor),
+              head: clampInitial(initialSelection.head),
+            }
+          : undefined,
         extensions: [
           history(),
           drawSelection(),
@@ -619,6 +632,8 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
               propsRef.current.onChange(value, update.state.selection.main.head);
             }
             if (update.docChanged || update.selectionSet) {
+              const { anchor, head } = update.state.selection.main;
+              propsRef.current.onSelectionChange?.(anchor, head);
               checkAutocomplete(update.view);
               reportSelectionMenu(update.view);
             }
@@ -628,6 +643,20 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
 
       const view = new EditorView({ state, parent: rootRef.current });
       viewRef.current = view;
+
+      if (initialSelection || propsRef.current.autoFocus) {
+        requestAnimationFrame(() => {
+          if (viewRef.current !== view) return;
+          if (initialSelection) {
+            view.dispatch({
+              effects: EditorView.scrollIntoView(clampInitial(initialSelection.head), {
+                y: 'nearest',
+              }),
+            });
+          }
+          if (propsRef.current.autoFocus) view.focus();
+        });
+      }
 
       // iOS keeps focus when the keyboard is dismissed, so cm-focused (and the
       // active-line highlight) would linger. Track the visual viewport: when
@@ -772,6 +801,12 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
           });
         }
         view.focus();
+      },
+      getSelection: () => {
+        const view = viewRef.current;
+        if (!view) return null;
+        const { anchor, head } = view.state.selection.main;
+        return { anchor, head };
       },
       insertText: (text) => {
         const view = viewRef.current;
