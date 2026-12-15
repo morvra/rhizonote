@@ -1551,13 +1551,6 @@ export default function App() {
         // Respect if default was prevented by child components (e.g. Editor Ctrl+[)
         if (e.defaultPrevented) return;
 
-        if (isMod && e.key === '[') {
-            e.preventDefault();
-            goBack();
-        } else if (isMod && e.key === ']') {
-            e.preventDefault();
-            goForward();
-        }
         if (isMod && e.key.toLowerCase() === 'e') {
             e.preventDefault();
             handleTogglePreview();
@@ -1872,7 +1865,7 @@ export default function App() {
                         onClick={goBack}
                         disabled={!canGoBack}
                         className={`p-1 rounded-l transition-colors ${canGoBack ? 'text-slate-600 dark:text-slate-300 hover:bg-gray-300 dark:hover:bg-slate-700 cursor-default' : 'text-slate-400 dark:text-slate-600 cursor-default'}`}
-                        title="Go Back (Cmd + [ or Alt + Left)"
+                        title="Go Back (Alt + Left)"
                     >
                         <ChevronLeft size={16} />
                     </button>
@@ -1881,7 +1874,7 @@ export default function App() {
                         onClick={goForward}
                         disabled={!canGoForward}
                         className={`p-1 rounded-r transition-colors ${canGoForward ? 'text-slate-600 dark:text-slate-300 hover:bg-gray-300 dark:hover:bg-slate-700 cursor-default' : 'text-slate-400 dark:text-slate-600 cursor-default'}`}
-                        title="Go Forward (Cmd + ] or Alt + Right)"
+                        title="Go Forward (Alt + Right)"
                     >
                         <ChevronRight size={16} />
                     </button>
@@ -2457,8 +2450,6 @@ export default function App() {
                      <ShortcutRow keys={['Alt', 'D']} description="Open Daily Note" />
                      <ShortcutRow keys={['Alt', 'T']} description="Toggle Task List" />
                      <ShortcutRow keys={['Alt', 'R']} description="Open Random Note" />
-                     <ShortcutRow keys={['Ctrl', '[']} description="Go Back" />
-                     <ShortcutRow keys={['Ctrl', ']']} description="Go Forward" />
                      <ShortcutRow keys={['Ctrl', 'K']} description="Open Command Palette" />
                      <ShortcutRow keys={['Alt', '←']} description="Go Back" />
                      <ShortcutRow keys={['Alt', '→']} description="Go Forward" />
