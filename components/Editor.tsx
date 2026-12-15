@@ -6,7 +6,7 @@ const CodeMirrorEditor = React.lazy(() => import('./CodeMirrorEditor'));
 import { extractLinks, renderMarkdown } from '../utils/markdown';
 import { sanitizeNoteHtml } from '../utils/sanitize';
 import { cycleListMarker } from '../utils/editorTokens';
-import { Edit3, Eye, ExternalLink, RefreshCw, Bold, Italic, Strikethrough, Code, Link as LinkIcon, FilePlus, Link2, Info, AlertTriangle, Merge, Globe, Lock, MoreVertical, Trash2, Folder as FolderIcon, FolderOpen, ChevronDown, ArrowDownLeft, ArrowLeftRight, Bookmark } from 'lucide-react';
+import { Edit3, Eye, ExternalLink, RefreshCw, Bold, Italic, Strikethrough, Code, Link as LinkIcon, FilePlus, Link2, Info, AlertTriangle, Merge, Globe, Lock, MoreVertical, Trash2, Folder as FolderIcon, FolderOpen, ChevronDown, ArrowDownLeft, ArrowLeftRight, Bookmark, Search } from 'lucide-react';
 
 // フォルダの階層構造をフラットなリスト（インデント情報付き）に変換するヘルパー
 const getFolderOptions = (folders: Folder[], parentId: string | null = null, depth = 0): { id: string | null, name: string, depth: number }[] => {
@@ -341,6 +341,8 @@ const NoteCard: React.FC<NoteCardProps> = ({ note, onLinkClick, direction = null
 const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLinkClick, onRefactorLinks, onCreateNoteWithContent, onMergeNotes, fontSize, isActive = true, highlightedLine, searchQuery, showPublishFeature = false, mode, onModeChange, focusRequest, editorEngine = 'codemirror', publishSiteUrl, onDeleteNote, onToggleBookmark }) => {
   const useCodeMirror = editorEngine === 'codemirror';
   const cmRef = useRef<CodeMirrorEditorHandle>(null);
+  const editorRootRef = useRef<HTMLDivElement>(null);
+  const pendingNoteSearchRef = useRef<boolean | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   // The body editor unmounts in preview mode, so keep its selection here
   // and hand it back when editing resumes (Ctrl+E round-trip).
@@ -669,6 +671,52 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
     window.addEventListener('rhizonote-toggle-preview', handleToggle);
     return () => window.removeEventListener('rhizonote-toggle-preview', handleToggle);
   }, [isActive]);
+
+  const openNoteSearch = (replace = false) => {
+    if (!useCodeMirror) return;
+    if (mode !== 'edit') {
+      pendingNoteSearchRef.current = replace;
+      setMode('edit');
+      return;
+    }
+    requestAnimationFrame(() => cmRef.current?.openSearch(replace));
+  };
+
+  // Opening search from preview first switches to edit; the CodeMirror
+  // chunk may still be loading, so retry briefly until the handle exists.
+  useEffect(() => {
+    if (mode !== 'edit' || pendingNoteSearchRef.current === null) return;
+    const replace = pendingNoteSearchRef.current;
+    pendingNoteSearchRef.current = null;
+    let tries = 0;
+    const timer = setInterval(() => {
+      tries += 1;
+      if (cmRef.current) {
+        cmRef.current.openSearch(replace);
+        clearInterval(timer);
+      } else if (tries > 40) {
+        clearInterval(timer);
+      }
+    }, 50);
+    return () => clearInterval(timer);
+  }, [mode]);
+
+  // Ctrl+F / Ctrl+H open in-note search when focus is inside this editor
+  // (including preview and the title), instead of the browser's find.
+  useEffect(() => {
+    if (!isActive || !useCodeMirror) return;
+    const handler = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key !== 'f' && key !== 'h') return;
+      if (!editorRootRef.current?.contains(e.target as Node)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openNoteSearch(key === 'h');
+    };
+    window.addEventListener('keydown', handler, true);
+    return () => window.removeEventListener('keydown', handler, true);
+  });
 
   // Update handlers
   const updateContent = (newContent: string) => {
@@ -1657,7 +1705,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
   const hasRelatedNotes = networkData.direct.length > 0 || Object.keys(networkData.hubs).length > 0;
 
   return (
-    <div className="flex flex-col h-full bg-white dark:bg-slate-950 relative group transition-colors duration-200">
+    <div ref={editorRootRef} className="flex flex-col h-full bg-white dark:bg-slate-950 relative group transition-colors duration-200">
       {/* Header */}
       <div className="flex flex-col px-6 py-3 border-b border-gray-200 dark:border-slate-800 bg-gray-50/50 dark:bg-slate-900/50 z-20">
         <div className="flex items-center justify-between">
@@ -1733,6 +1781,19 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                                     {mode === 'edit' ? <Eye size={18} /> : <Edit3 size={18} />}
                                     <span>{mode === 'edit' ? 'Switch to Reading View' : 'Switch to Editing View'}</span>
                                 </button>
+
+                                {useCodeMirror && (
+                                    <button
+                                        onClick={() => {
+                                            setShowMobileMenu(false);
+                                            openNoteSearch(false);
+                                        }}
+                                        className="flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-md w-full text-left"
+                                    >
+                                        <Search size={18} />
+                                        <span>Find / Replace in Note</span>
+                                    </button>
+                                )}
 
                                 {/* 公開設定 (有効な場合のみ) */}
                                 {showPublishFeature && (
@@ -1948,6 +2009,16 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                         )}
                     </div>
 
+                    {useCodeMirror && (
+                        <button
+                            onClick={() => openNoteSearch(false)}
+                            className="p-1.5 rounded transition-colors text-slate-400 dark:text-slate-500 hover:text-slate-800 dark:hover:text-slate-300"
+                            title="Find / Replace in Note (Ctrl+F)"
+                        >
+                            <Search size={18} />
+                        </button>
+                    )}
+
                     {/* プレビュー切り替えボタン (PC) */}
                     <button
                         onClick={() => setMode(prev => prev === 'edit' ? 'preview' : 'edit')}
@@ -2043,6 +2114,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                     onExtractNote={handleCodeMirrorExtract}
                     onSelectionMenu={handleCodeMirrorSelectionMenu}
                     onSelectionChange={handleCodeMirrorSelectionChange}
+                    onSearchOpen={() => setActiveSearchQuery('')}
                     initialSelection={savedBodySelectionRef.current}
                     autoFocus={isActive && window.innerWidth >= 768}
                     existingTitles={existingTitles}

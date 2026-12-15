@@ -2439,6 +2439,8 @@ export default function App() {
                      <ShortcutRow keys={['Ctrl', 'P']} description="Open Command Palette" />
                      <ShortcutRow keys={['Ctrl', 'Alt', 'N']} description="Create New Note" />
                      <ShortcutRow keys={['Ctrl', 'E']} description="Toggle Edit/Preview" />
+                     <ShortcutRow keys={['Ctrl', 'F']} description="Find in Note" />
+                     <ShortcutRow keys={['Ctrl', 'H']} description="Replace in Note" />
                      <ShortcutRow keys={['Ctrl', 'S']} description="Sync to Dropbox" />
                      <ShortcutRow keys={['Ctrl', '\\']} description="Toggle Sidebar" />
                      <ShortcutRow keys={['Ctrl', 'Shift', 'V']} description="Toggle Split View" />

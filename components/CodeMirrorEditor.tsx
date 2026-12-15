@@ -28,6 +28,15 @@ import {
   moveLineUp,
 } from '@codemirror/commands';
 import { indentUnit } from '@codemirror/language';
+import {
+  findNext,
+  findPrevious,
+  openSearchPanel,
+  search,
+  searchPanelOpen,
+  SearchQuery,
+  setSearchQuery,
+} from '@codemirror/search';
 import { Note } from '../types';
 import WikiLinkPopup from './WikiLinkPopup';
 import { cycleListMarker, headingLevel, imageOnlyLine, isCodeFence, tokenizeLine } from '../utils/editorTokens';
@@ -43,6 +52,7 @@ export interface SelectionMenuInfo {
 
 export interface CodeMirrorEditorHandle {
   focus: (position?: 'start' | 'end') => void;
+  openSearch: (replace?: boolean) => void;
   getSelection: () => { anchor: number; head: number } | null;
   insertText: (text: string) => void;
   replaceRange: (start: number, end: number, text: string, cursor?: number) => void;
@@ -57,6 +67,7 @@ interface CodeMirrorEditorProps {
   onExtractNote?: (text: string) => string | null;
   onSelectionMenu: (info: SelectionMenuInfo | null) => void;
   onSelectionChange?: (anchor: number, head: number) => void;
+  onSearchOpen?: () => void;
   initialSelection?: { anchor: number; head: number } | null;
   autoFocus?: boolean;
   existingTitles: Set<string>;
@@ -526,17 +537,17 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
           constructor(view: EditorView) {
             this.decorations = buildDecorations(view, {
               existingTitles: propsRef.current.existingTitles,
-              searchQuery: propsRef.current.searchQuery,
+              searchQuery: searchPanelOpen(view.state) ? '' : propsRef.current.searchQuery,
             });
           }
           update(update: ViewUpdate) {
             const forced = update.transactions.some((tr) =>
-              tr.effects.some((e) => e.is(forceDecorations) || e.is(setFlashLine) || e.is(setEditingActive)),
+              tr.effects.some((e) => e.is(forceDecorations) || e.is(setFlashLine) || e.is(setEditingActive) || e.is(setSearchQuery)),
             );
             if (update.docChanged || update.viewportChanged || update.selectionSet || forced) {
               this.decorations = buildDecorations(update.view, {
                 existingTitles: propsRef.current.existingTitles,
-                searchQuery: propsRef.current.searchQuery,
+                searchQuery: searchPanelOpen(update.state) ? '' : propsRef.current.searchQuery,
               });
             }
           }
@@ -617,6 +628,25 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
         return true;
       };
 
+      const openNoteSearch = (view: EditorView, replace = false) => {
+        const selection = view.state.selection.main;
+        const seed = propsRef.current.searchQuery;
+        if (seed && selection.empty && !searchPanelOpen(view.state)) {
+          view.dispatch({ effects: setSearchQuery.of(new SearchQuery({ search: seed })) });
+        }
+        openSearchPanel(view);
+        propsRef.current.onSearchOpen?.();
+        propsRef.current.onSelectionMenu(null);
+        if (replace) {
+          requestAnimationFrame(() => {
+            const input = view.dom.querySelector<HTMLInputElement>('.cm-search input[name="replace"]');
+            input?.focus();
+            input?.select();
+          });
+        }
+        return true;
+      };
+
       const initialSelection = propsRef.current.initialSelection;
       const clampInitial = (pos: number) =>
         Math.max(0, Math.min(pos, propsRef.current.value.length));
@@ -630,6 +660,27 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
           : undefined,
         extensions: [
           history(),
+          search({
+            top: true,
+            scrollToMatch: (range) => EditorView.scrollIntoView(range, { y: 'center' }),
+          }),
+          EditorState.phrases.of({
+            Find: '検索',
+            Replace: '置換',
+            next: '次へ',
+            previous: '前へ',
+            all: 'すべて選択',
+            'match case': '大文字小文字を区別',
+            regexp: '正規表現',
+            'by word': '単語単位',
+            replace: '置換',
+            'replace all': 'すべて置換',
+            close: '閉じる',
+            'current match': '現在の一致',
+            'on line': '行',
+            'replaced match on line $': '$行目を置換しました',
+            'replaced $ matches': '$件置換しました',
+          }),
           drawSelection(),
           highlightActiveLine(),
           EditorView.lineWrapping,
@@ -669,6 +720,10 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
             ]),
           ),
           keymap.of([
+            { key: 'Mod-f', run: (view) => openNoteSearch(view) },
+            { key: 'Mod-h', run: (view) => openNoteSearch(view, true) },
+            { key: 'F3', run: findNext, shift: findPrevious },
+            { key: 'Mod-g', run: findNext, shift: findPrevious },
             { key: 'Mod-b', run: (view) => wrapSelection(view, '**', '**') },
             { key: 'Mod-i', run: (view) => wrapSelection(view, '*', '*') },
             { key: 'Mod-[', run: (view) => wrapSelection(view, '[[', ']]') },
@@ -726,8 +781,13 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
             if (update.docChanged || update.selectionSet) {
               const { anchor, head } = update.state.selection.main;
               propsRef.current.onSelectionChange?.(anchor, head);
-              checkAutocomplete(update.view);
-              reportSelectionMenu(update.view);
+              if (searchPanelOpen(update.state)) {
+                propsRef.current.onSelectionMenu(null);
+                setPopup(null);
+              } else {
+                checkAutocomplete(update.view);
+                reportSelectionMenu(update.view);
+              }
             }
           }),
         ],
@@ -884,6 +944,25 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
     }, [props.focusSignal, props.isActive]);
 
     useImperativeHandle(ref, () => ({
+      openSearch: (replace = false) => {
+        const view = viewRef.current;
+        if (!view) return;
+        const selection = view.state.selection.main;
+        const seed = propsRef.current.searchQuery;
+        if (seed && selection.empty && !searchPanelOpen(view.state)) {
+          view.dispatch({ effects: setSearchQuery.of(new SearchQuery({ search: seed })) });
+        }
+        openSearchPanel(view);
+        propsRef.current.onSearchOpen?.();
+        propsRef.current.onSelectionMenu(null);
+        if (replace) {
+          requestAnimationFrame(() => {
+            const input = view.dom.querySelector<HTMLInputElement>('.cm-search input[name="replace"]');
+            input?.focus();
+            input?.select();
+          });
+        }
+      },
       focus: (position) => {
         const view = viewRef.current;
         if (!view) return;

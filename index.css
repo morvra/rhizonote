@@ -252,6 +252,81 @@ body {
   color-scheme: dark;
 }
 
+/* In-note search panel (@codemirror/search), sticky at the top of the
+   scrolling editor area. */
+.cm-editor .cm-panels-top {
+  background: rgba(248, 250, 252, 0.96); /* slate-50 */
+  border-bottom: 1px solid #e2e8f0; /* slate-200 */
+  backdrop-filter: blur(8px);
+}
+.dark .cm-editor .cm-panels-top {
+  background: rgba(15, 23, 42, 0.96); /* slate-900 */
+  border-bottom-color: #1e293b; /* slate-800 */
+}
+.cm-editor .cm-panel.cm-search {
+  padding: 8px 32px 8px 12px;
+  font-size: 14px;
+  color: #334155; /* slate-700 */
+}
+.dark .cm-editor .cm-panel.cm-search {
+  color: #cbd5e1; /* slate-300 */
+}
+.cm-editor .cm-search input[type='text'],
+.cm-editor .cm-search input:not([type]) {
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 14px;
+  color: inherit;
+  max-width: 42vw;
+}
+.dark .cm-editor .cm-search input[type='text'],
+.dark .cm-editor .cm-search input:not([type]) {
+  background: #020617; /* slate-950 */
+  border-color: #334155;
+}
+.cm-editor .cm-search .cm-button {
+  background: #eef2ff; /* indigo-50 */
+  border: 1px solid #c7d2fe;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 13px;
+  color: #3730a3; /* indigo-800 */
+  cursor: pointer;
+}
+.dark .cm-editor .cm-search .cm-button {
+  background: #1e1b4b;
+  border-color: #3730a3;
+  color: #c7d2fe;
+}
+.cm-editor .cm-search label {
+  font-size: 12px;
+}
+.cm-editor .cm-search [name='close'] {
+  font-size: 20px;
+  line-height: 1;
+  padding: 4px 8px;
+  cursor: pointer;
+  color: inherit;
+}
+.cm-editor .cm-searchMatch {
+  background: rgba(250, 204, 21, 0.45);
+  border-radius: 2px;
+}
+.cm-editor .cm-searchMatch-selected {
+  background: rgba(249, 115, 22, 0.55); /* orange-500 */
+}
+@media (hover: none) and (pointer: coarse) {
+  .cm-editor .cm-search input[type='text'],
+  .cm-editor .cm-search input:not([type]) {
+    font-size: 16px;
+  }
+  .cm-editor .cm-search .cm-button {
+    padding: 8px 12px;
+  }
+}
+
 /* iOS zooms the page when a focused input's font-size is under 16px.
    On touch devices, raise small inputs to 16px so focusing search etc.
    does not zoom. Larger inputs (title) keep their size. */
