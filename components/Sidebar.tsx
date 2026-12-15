@@ -704,6 +704,17 @@ const Sidebar: React.FC<SidebarProps> = ({
   const [search, setSearch] = React.useState('');
   const debouncedSearch = useDebouncedValue(search, 250);
   const [trashOpen, setTrashOpen] = React.useState(false);
+  // Root notes can be folded away (recipes etc. make the list long);
+  // open/closed persists across reloads.
+  const [rootOpen, setRootOpen] = React.useState(() => {
+    try { return localStorage.getItem('rhizonote_root_open') !== '0'; } catch { return true; }
+  });
+  const toggleRootOpen = () => {
+    setRootOpen(prev => {
+      try { localStorage.setItem('rhizonote_root_open', prev ? '0' : '1'); } catch {}
+      return !prev;
+    });
+  };
 
   // Split Active and Trashed
   const activeNotes = notes.filter(n => !n.deletedAt);
@@ -904,9 +915,20 @@ const Sidebar: React.FC<SidebarProps> = ({
                         />
                     ))}
 
-                    {sortedRootFolders.length > 0 && sortedRootNotes.length > 0 && <div className="h-1"></div>}
-                    
-                    {sortedRootNotes.map(note => (
+                    {sortedRootNotes.length > 0 && (
+                        <div
+                            className="flex items-center gap-1 px-2 py-1 text-sm text-slate-500 dark:text-slate-400 cursor-pointer select-none hover:text-slate-700 dark:hover:text-slate-200"
+                            style={noSelectStyle}
+                            onClick={toggleRootOpen}
+                        >
+                            {rootOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                            <FolderIcon size={14} />
+                            <span>Root</span>
+                            <span className="text-xs text-slate-400 dark:text-slate-500">{sortedRootNotes.length}</span>
+                        </div>
+                    )}
+
+                    {rootOpen && sortedRootNotes.map(note => (
                         <NoteItem
                             key={note.id}
                             note={note}
