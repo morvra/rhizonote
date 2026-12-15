@@ -2,6 +2,12 @@
 @tailwind components;
 @tailwind utilities;
 
+/* App font is switchable in Settings (utils/fonts.ts sets --app-font).
+   This overrides Tailwind's generated .font-sans on the app root. */
+.font-sans {
+  font-family: var(--app-font, "Noto Sans JP", "Hiragino Sans", "Yu Gothic", system-ui, -apple-system, sans-serif);
+}
+
 html,
 body {
   height: 100%;
@@ -9,7 +15,7 @@ body {
 }
 
 body {
-  font-family: "LINE Seed JP", "Noto Sans JP", "Hiragino Sans", "Yu Gothic", system-ui, -apple-system, sans-serif;
+  font-family: var(--app-font, "Noto Sans JP", "Hiragino Sans", "Yu Gothic", system-ui, -apple-system, sans-serif);
   font-feature-settings: "palt";
 }
 

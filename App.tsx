@@ -12,6 +12,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
 import { exportNoteAsMarkdown, exportNoteAsHtml, exportAllAsZip } from './utils/exportService';
 import { updateTasksForNote, removeTasksForNote, reindexAllTasks } from './utils/taskService';
+import { FONT_OPTIONS, DEFAULT_FONT_ID, applyFont } from './utils/fonts';
 
 const generateId = () => Math.random().toString(36).substr(2, 9);
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
@@ -230,6 +231,9 @@ export default function App() {
   const [showPublishFeature, setShowPublishFeature] = useState(uiSettings.showPublishFeature ?? false);
   const [editorEngine, setEditorEngine] = useState<'legacy' | 'codemirror'>(uiSettings.editorEngine === 'legacy' ? 'legacy' : 'codemirror');
   const [publishSiteUrl, setPublishSiteUrl] = useState<string>(uiSettings.publishSiteUrl ?? 'https://morvra.github.io/rhizoroji/');
+  const [fontFamily, setFontFamily] = useState<string>(uiSettings.fontFamily || DEFAULT_FONT_ID);
+
+  useEffect(() => { applyFont(fontFamily); }, [fontFamily]);
 
   // Dropbox State
   const [dropboxToken, setDropboxToken] = useState<string | null>(() => localStorage.getItem(LS_KEY_DB_TOKEN));
@@ -489,10 +493,11 @@ export default function App() {
           autoSync,
           showPublishFeature,
           editorEngine,
-          publishSiteUrl
+          publishSiteUrl,
+          fontFamily
       };
       localStorage.setItem(LS_KEY_UI_SETTINGS, JSON.stringify(settings));
-  }, [fontSize, sidebarWidth, splitRatio, sidebarVisible, showTasks, autoSync, showPublishFeature, editorEngine, publishSiteUrl]);
+  }, [fontSize, sidebarWidth, splitRatio, sidebarVisible, showTasks, autoSync, showPublishFeature, editorEngine, publishSiteUrl, fontFamily]);
 
   useEffect(() => {
       const prefs = {
@@ -2131,6 +2136,30 @@ export default function App() {
                             className="flex-1 h-2 bg-gray-200 dark:bg-slate-800 rounded-lg appearance-none cursor-pointer accent-indigo-600"
                         />
                         <span className="text-lg text-gray-500">A</span>
+                    </div>
+                </div>
+
+                <div className="space-y-3">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-gray-700 dark:text-slate-300">
+                        <Type size={16} />
+                        <span>Font</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                        {FONT_OPTIONS.map(opt => (
+                            <button
+                                key={opt.id}
+                                onClick={() => setFontFamily(opt.id)}
+                                style={{ fontFamily: opt.stack }}
+                                className={`py-2 px-2 rounded-md text-sm transition-colors text-left ${
+                                    fontFamily === opt.id
+                                    ? 'bg-indigo-100 dark:bg-slate-800 text-indigo-700 dark:text-white shadow-sm'
+                                    : 'bg-gray-100 dark:bg-slate-950 text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-slate-200'
+                                }`}
+                            >
+                                {opt.label}
+                                <span className="block text-xs opacity-70">あいうえお ABC 123</span>
+                            </button>
+                        ))}
                     </div>
                 </div>
 
