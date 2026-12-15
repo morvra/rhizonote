@@ -1532,14 +1532,29 @@ export default function App() {
 
   useEffect(() => {
     shortcutHandlerRef.current = (e: KeyboardEvent) => {
+        const isMod = e.metaKey || e.ctrlKey;
+        // Alt+arrows are note navigation. This handler runs in the capture
+        // phase so CodeMirror's Alt+arrow word-movement binding (which
+        // preventDefaults) cannot swallow the first press.
+        if (e.altKey && e.key === 'ArrowLeft') {
+            e.preventDefault();
+            e.stopPropagation();
+            goBack();
+            return;
+        }
+        if (e.altKey && e.key === 'ArrowRight') {
+            e.preventDefault();
+            e.stopPropagation();
+            goForward();
+            return;
+        }
         // Respect if default was prevented by child components (e.g. Editor Ctrl+[)
         if (e.defaultPrevented) return;
 
-        const isMod = e.metaKey || e.ctrlKey;
-        if ((isMod && e.key === '[') || (e.altKey && e.key === 'ArrowLeft')) {
+        if (isMod && e.key === '[') {
             e.preventDefault();
             goBack();
-        } else if ((isMod && e.key === ']') || (e.altKey && e.key === 'ArrowRight')) {
+        } else if (isMod && e.key === ']') {
             e.preventDefault();
             goForward();
         }
@@ -1605,8 +1620,8 @@ export default function App() {
             shortcutHandlerRef.current(e);
         }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, []);
 
   const getSortIcon = (field: SortField) => {
