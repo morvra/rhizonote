@@ -1814,6 +1814,8 @@ export default function App() {
         onPermanentDeleteNote={handlePermanentDeleteNote}
         onPermanentDeleteFolder={handlePermanentDeleteFolder}
         onTitleClick={handleOpenGridView}
+        onOpenGrid={handleOpenGridView}
+        onOpenDaily={handleOpenDailyNote}
       />
 
       {sidebarVisible && (

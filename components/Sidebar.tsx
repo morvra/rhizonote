@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { Note, Folder, SortField, SortDirection } from '../types';
-import { FileText, Bookmark, Plus, Search, Trash2, Folder as FolderIcon, FolderOpen, ChevronRight, ChevronDown, Settings, Edit2, RotateCcw, AlertTriangle, X } from 'lucide-react';
+import { FileText, Bookmark, Plus, Search, Trash2, Folder as FolderIcon, FolderOpen, ChevronRight, ChevronDown, Settings, Edit2, RotateCcw, AlertTriangle, X, LayoutGrid, Calendar } from 'lucide-react';
 import { useDebouncedValue } from '../utils/useDebouncedValue';
 
 // HTML5 drag-and-drop is desktop-only; on touch it fights long-press.
@@ -42,6 +42,8 @@ interface SidebarProps {
   onPermanentDeleteNote: (id: string) => void;
   onPermanentDeleteFolder: (id: string) => void;
   onTitleClick?: () => void;
+  onOpenGrid?: () => void;
+  onOpenDaily?: () => void;
 }
 
 interface NoteItemProps {
@@ -194,12 +196,11 @@ const NoteItem: React.FC<NoteItemProps> = ({
       style={noSelectStyle}
     >
       <div className="flex flex-col w-full overflow-hidden">
-        <div className="flex items-center gap-2 truncate w-full">
-            <FileText className="w-4 h-4 md:w-3.5 md:h-3.5 text-slate-400 dark:text-slate-500 shrink-0" />
+        <div className="flex items-center gap-2 truncate w-full pl-9">
             <span className={`text-sm md:text-xs truncate font-medium ${isTrash ? 'line-through text-slate-400' : ''}`}>{note.title || 'Untitled'}</span>
         </div>
         {searchSnippet && (
-            <div className="text-[10px] text-slate-400 dark:text-slate-500 pl-6 truncate w-full opacity-80">
+            <div className="text-[10px] text-slate-400 dark:text-slate-500 pl-9 truncate w-full opacity-80">
                 {searchSnippet}
             </div>
         )}
@@ -699,7 +700,9 @@ const Sidebar: React.FC<SidebarProps> = ({
   onRestoreFolder,
   onPermanentDeleteNote,
   onPermanentDeleteFolder,
-  onTitleClick
+  onTitleClick,
+  onOpenGrid,
+  onOpenDaily
 }) => {
   const [search, setSearch] = React.useState('');
   const debouncedSearch = useDebouncedValue(search, 250);
@@ -898,11 +901,30 @@ const Sidebar: React.FC<SidebarProps> = ({
                         onClick={toggleRootOpen}
                     >
                         {rootOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                        <FolderIcon size={14} />
-                        <span>Root</span>
+                        <span>Notes</span>
+                        <span className="ml-auto flex items-center gap-1">
+                            {onOpenGrid && (
+                                <button
+                                    onClick={(e) => { e.stopPropagation(); onOpenGrid(); }}
+                                    className="p-1 rounded hover:bg-gray-200 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200"
+                                    title="All Notes (Grid)"
+                                >
+                                    <LayoutGrid size={14} />
+                                </button>
+                            )}
+                            {onOpenDaily && (
+                                <button
+                                    onClick={(e) => { e.stopPropagation(); onOpenDaily(); }}
+                                    className="p-1 rounded hover:bg-gray-200 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200"
+                                    title="Daily Note"
+                                >
+                                    <Calendar size={14} />
+                                </button>
+                            )}
+                        </span>
                     </div>
                     {rootOpen && (
-                    <div className="pl-3 space-y-0.5">
+                    <div className="space-y-0.5">
                     {sortedRootFolders.map(folder => (
                         <FolderItem
                             key={folder.id}
