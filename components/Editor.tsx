@@ -1,11 +1,9 @@
-import React, { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { Note, Folder } from '../types';
-import WikiLinkPopup from './WikiLinkPopup';
 import type { CodeMirrorEditorHandle, SelectionMenuInfo } from './CodeMirrorEditor';
 const CodeMirrorEditor = React.lazy(() => import('./CodeMirrorEditor'));
 import { extractLinks, renderMarkdown } from '../utils/markdown';
 import { sanitizeNoteHtml } from '../utils/sanitize';
-import { cycleListMarker } from '../utils/editorTokens';
 import { getEditorSession, saveEditorSessionScroll } from '../utils/editorSession';
 import { Edit3, Eye, ExternalLink, RefreshCw, Bold, Italic, Strikethrough, Code, Link as LinkIcon, FilePlus, Link2, Info, AlertTriangle, Merge, Globe, Lock, MoreVertical, Trash2, Folder as FolderIcon, FolderOpen, ChevronDown, ArrowDownLeft, ArrowLeftRight, Bookmark, Search } from 'lucide-react';
 
@@ -48,26 +46,10 @@ interface EditorProps {
   mode: 'edit' | 'preview';
   onModeChange: (mode: 'edit' | 'preview' | ((prev: 'edit' | 'preview') => 'edit' | 'preview')) => void;
   focusRequest?: { noteId: string; target: 'title' | 'body'; position?: 'start' | 'end'; seq: number } | null;
-  editorEngine?: 'legacy' | 'codemirror';
   publishSiteUrl?: string;
   onDeleteNote?: (id: string) => void;
   onToggleBookmark?: (id: string) => void;
 }
-
-// Helper to highlight search terms
-const highlightSearch = (text: string, query?: string) => {
-    if (!query || !text) return text;
-    const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const regex = new RegExp(`(${escapedQuery})`, 'gi');
-    const parts = text.split(regex);
-    if (parts.length === 1) return text;
-    
-    return parts.map((part, i) => 
-      regex.test(part) 
-          ? <mark key={i} className="bg-yellow-400/50 dark:bg-yellow-500/50 text-inherit rounded-sm">{part}</mark> 
-          : part
-    );
-};
 
 // Helper to format date
 const formatDate = (timestamp: number) => {
@@ -84,195 +66,6 @@ const formatDate = (timestamp: number) => {
 const getCleanCharCount = (text: string) => {
     return text.replace(/\s/g, '').length;
 };
-
-// --- Memoized Backdrop Component ---
-interface BackdropLineProps {
-    line: string;
-    index: number;
-    isActive: boolean;
-    activeSearchQuery: string;
-    existingTitles: Set<string>;
-    hoveredImageUrl: string | null;
-}
-
-const BackdropLine = React.memo(({ 
-    line, 
-    index, 
-    isActive, 
-    activeSearchQuery, 
-    existingTitles, 
-    hoveredImageUrl 
-}: BackdropLineProps) => {
-    
-    // アクティブ行（カーソルがある行）は装飾をせず、検索ハイライトのみ行う
-    if (isActive) {
-        return (
-            <div 
-                className="whitespace-pre-wrap break-words bg-transparent min-h-[1.5em] w-full text-slate-800 dark:text-slate-300"
-                data-line={index}
-            >
-                {line ? highlightSearch(line, activeSearchQuery) : <br/>}
-            </div>
-        );
-    }
-
-    let contentNode: React.ReactNode = highlightSearch(line, activeSearchQuery);
-    const regex = /(`[^`]+`|!\[[^\]]*\]\([^)]+\)|\[[^\]]+\]\([^)]+\)|\[\[[^\]]+\]\]|https?:\/\/[^\s)]+)/g;
-    const parts = line.split(regex);
-    
-    if (parts.length > 1) {
-        contentNode = parts.map((part, i) => {
-            if (part.startsWith('`')) {
-                return <span key={i} className="text-amber-600 dark:text-amber-200">{highlightSearch(part, activeSearchQuery)}</span>;
-            }
-            if (part.startsWith('![') && part.includes('](') && part.endsWith(')')) {
-                const match = part.match(/!\[([^\]]*)\]\(([^)]+)\)/);
-                if (match) {
-                    const alt = match[1];
-                    const url = match[2];
-                    return (
-                        <span key={i} className="text-amber-600 dark:text-amber-500 relative">
-                            {'!['}{highlightSearch(alt, activeSearchQuery)}{']('}
-                            <span 
-                                className="underline decoration-amber-500 cursor-pointer pointer-events-auto relative z-10"
-                                data-url={url}
-                                data-line-index={index}
-                                data-image-preview={url}
-                            >
-                                {highlightSearch(url, activeSearchQuery)}
-                            </span>
-                            {')'}
-                            <span 
-                                className={`
-                                    absolute left-0 top-full mt-2 z-50 pointer-events-none select-none px-2
-                                    ${hoveredImageUrl === url ? 'block' : 'hidden'}
-                                `}
-                            >
-                                <div className="bg-white dark:bg-slate-800 p-1 border border-gray-200 dark:border-slate-700 shadow-xl animate-in fade-in zoom-in-95 duration-150">
-                                    <img 
-                                        src={url} 
-                                        alt={alt} 
-                                        className="max-w-[360px] max-h-[300px] object-contain bg-gray-50 dark:bg-slate-900"
-                                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                                    />
-                                </div>
-                            </span>
-                        </span>
-                    );
-                }
-                return <span key={i} className="text-amber-600 dark:text-amber-500">{highlightSearch(part, activeSearchQuery)}</span>;
-            }
-            if (part.startsWith('[') && !part.startsWith('[[') && part.includes('](') && part.endsWith(')')) {
-                const match = part.match(/\[([^\]]+)\]\(([^)]+)\)/);
-                if (match) {
-                    const text = match[1];
-                    const url = match[2];
-                    return (
-                        <span key={i} className="text-blue-600 dark:text-blue-400">
-                            {'['}
-                            <span className="text-blue-600 dark:text-blue-400">{highlightSearch(text, activeSearchQuery)}</span>
-                            {']('}
-                            <span 
-                                className="underline decoration-blue-500 cursor-pointer pointer-events-auto relative"
-                                data-url={url}
-                                data-line-index={index}
-                            >
-                                {highlightSearch(url, activeSearchQuery)}
-                            </span>
-                            {')'}
-                        </span>
-                    );
-                }
-                return <span key={i} className="text-blue-600 dark:text-blue-400">{highlightSearch(part, activeSearchQuery)}</span>;
-            }
-            if (part.startsWith('[[') && part.endsWith(']]')) {
-                const title = part.slice(2, -2);
-                const exists = existingTitles.has(title);
-                return (
-                    <span 
-                        key={i} 
-                        className={`
-                            ${exists 
-                                ? 'text-indigo-600 dark:text-indigo-400 underline decoration-indigo-500 pointer-events-auto'
-                                : 'text-red-500 dark:text-red-400 hover:text-red-600 dark:hover:text-red-300 underline opacity-60 pointer-events-auto'
-                            }
-                            relative
-                        `}
-                        data-link-title={title}
-                        data-line-index={index}
-                    >
-                        {highlightSearch(part, activeSearchQuery)}
-                    </span>
-                );
-            }
-            if (part.match(/^https?:\/\//)) {
-                return (
-                    <span 
-                        key={i} 
-                        className="text-blue-600 dark:text-blue-400 underline decoration-blue-500 pointer-events-auto relative"
-                        data-url={part}
-                        data-line-index={index}
-                    >
-                        {highlightSearch(part, activeSearchQuery)}
-                    </span>
-                );
-            }
-            return <span key={i}>{highlightSearch(part, activeSearchQuery)}</span>;
-        });
-    } else {
-        if (line === '') contentNode = <br/>;
-    }
-    
-    return (
-        <div 
-            className="whitespace-pre-wrap break-words bg-white dark:bg-slate-950 min-h-[1.5em] w-full" 
-            data-line={index}
-        >
-            {contentNode}
-        </div>
-    );
-});
-
-interface BackdropProps {
-    content: string;
-    activeLineIndex: number;
-    activeSearchQuery: string;
-    existingTitles: Set<string>;
-    hoveredImageUrl: string | null;
-    fontSize: number;
-}
-
-const Backdrop = React.memo(React.forwardRef<HTMLDivElement, BackdropProps>(({ 
-    content, 
-    activeLineIndex, 
-    activeSearchQuery, 
-    existingTitles, 
-    hoveredImageUrl,
-    fontSize
-}, ref) => {
-    const lines = content.split('\n');
-
-    return (
-        <div 
-            ref={ref}
-            className="min-h-full px-6 pt-4 pb-12 font-sans text-slate-800 dark:text-slate-300 whitespace-pre-wrap break-words pointer-events-none z-0"
-            style={{ fontSize: `${fontSize}px`, lineHeight: 1.6 }}
-            aria-hidden="true"
-        >
-            {lines.map((line, index) => (
-                <BackdropLine
-                    key={index}
-                    line={line}
-                    index={index}
-                    isActive={index === activeLineIndex}
-                    activeSearchQuery={activeSearchQuery}
-                    existingTitles={existingTitles}
-                    hoveredImageUrl={hoveredImageUrl}
-                />
-            ))}
-        </div>
-    );
-}));
 
 type LinkDirection = 'out' | 'in' | 'mutual' | null;
 
@@ -339,8 +132,7 @@ const NoteCard: React.FC<NoteCardProps> = ({ note, onLinkClick, direction = null
 };
 
 
-const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLinkClick, onRefactorLinks, onCreateNoteWithContent, onMergeNotes, fontSize, isActive = true, highlightedLine, searchQuery, showPublishFeature = false, mode, onModeChange, focusRequest, editorEngine = 'codemirror', publishSiteUrl, onDeleteNote, onToggleBookmark }) => {
-  const useCodeMirror = editorEngine === 'codemirror';
+const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLinkClick, onRefactorLinks, onCreateNoteWithContent, onMergeNotes, fontSize, isActive = true, highlightedLine, searchQuery, showPublishFeature = false, mode, onModeChange, focusRequest, publishSiteUrl, onDeleteNote, onToggleBookmark }) => {
   const cmRef = useRef<CodeMirrorEditorHandle>(null);
   const editorRootRef = useRef<HTMLDivElement>(null);
   const pendingNoteSearchRef = useRef<boolean | null>(null);
@@ -352,7 +144,6 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
       !(focusRequest && focusRequest.noteId === note.id && focusRequest.target === 'body'),
   );
   const lastScrollTopRef = useRef(0);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
   // The body editor unmounts in preview mode, so keep its selection here
   // and hand it back when editing resumes (Ctrl+E round-trip).
   const savedBodySelectionRef = useRef<{
@@ -361,16 +152,8 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
     direction?: 'forward' | 'backward' | 'none';
   } | null>(null);
   const captureBodySelection = () => {
-      if (useCodeMirror) {
-          const selection = cmRef.current?.getSelection();
-          if (selection) savedBodySelectionRef.current = selection;
-      } else if (textareaRef.current) {
-          savedBodySelectionRef.current = {
-              anchor: textareaRef.current.selectionStart,
-              head: textareaRef.current.selectionEnd,
-              direction: textareaRef.current.selectionDirection,
-          };
-      }
+      const selection = cmRef.current?.getSelection();
+      if (selection) savedBodySelectionRef.current = selection;
   };
   // Mode lives in App (per pane) so it survives note switches, while this
   // component remounts per note (keyed in App) to avoid stale local state.
@@ -383,7 +166,6 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
   };
   const titleRef = useRef<HTMLTextAreaElement | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const backdropRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [isMobile, setIsMobile] = useState(false);
   const [isCoarsePointer, setIsCoarsePointer] = useState(false);
@@ -402,19 +184,8 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
   const [showInfo, setShowInfo] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
 
-  const [currentLineIndex, setCurrentLineIndex] = useState<number>(-1);
-  const [showPopup, setShowPopup] = useState(false);
-  const [popupQuery, setPopupQuery] = useState('');
-  const [popupPos, setPopupPos] = useState<{ top?: number; bottom?: number; left: number }>({ top: 0, left: 0 });
-  const [cursorIndex, setCursorIndex] = useState(0);
   const [selectionMenu, setSelectionMenu] = useState<{ top: number; left: number; text: string; start: number; end: number; showBelow: boolean } | null>(null);
-  const [hoveredImageUrl, setHoveredImageUrl] = useState<string | null>(null);
 
-  const prevSelectionRef = useRef<number>(0);
-  const pendingSelectionRef = useRef<{ start: number; end: number; scrollLineIndex?: number } | null>(null);
-  const pendingCursorRef = useRef<number | null>(null);
-  const isLinkClickRef = useRef(false);
-  const touchCursorRef = useRef<{ startX: number; startY: number; startSelection: number; active: boolean } | null>(null);
   const isComposingRef = useRef(false);
 
   const currentFolder = folders.find(f => f.id === note.folderId);
@@ -600,26 +371,6 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
 
   useEffect(() => {
     setActiveSearchQuery(searchQuery || '');
-    
-    if (searchQuery) {
-        const timer = setTimeout(() => {
-            const content = displayContent;
-            const lowerContent = content.toLowerCase();
-            const lowerQuery = searchQuery.toLowerCase();
-            const index = lowerContent.indexOf(lowerQuery);
-            
-            if (index !== -1) {
-                const lineIndex = content.substring(0, index).split('\n').length - 1;
-                if (backdropRef.current) {
-                    const lineEl = backdropRef.current.querySelector(`[data-line="${lineIndex}"]`);
-                    if (lineEl) {
-                        lineEl.scrollIntoView({ block: 'center', behavior: 'smooth' });
-                    }
-                }
-            }
-        }, 100);
-        return () => clearTimeout(timer);
-    }
   }, [searchQuery, note.id]);
 
   // Handle external updates (e.g. Sync) to the *same* note
@@ -644,30 +395,12 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
     if (!isActive) return;
 
     const handleInsertText = (e: CustomEvent<string>) => {
-        if (useCodeMirror) {
-            cmRef.current?.insertText(e.detail);
-            return;
-        }
-        if (!textareaRef.current) return;
-        const textToInsert = e.detail;
-        
-        const start = textareaRef.current.selectionStart;
-        const end = textareaRef.current.selectionEnd;
-        const currentValue = textareaRef.current.value;
-        
-        const newValue = currentValue.substring(0, start) + textToInsert + currentValue.substring(end);
-        
-        setLocalContent(newValue);
-        triggerDebouncedSave();
-        
-        // Restore cursor after insertion
-        pendingCursorRef.current = start + textToInsert.length;
-        textareaRef.current.focus();
+        cmRef.current?.insertText(e.detail);
     };
 
     window.addEventListener('rhizonote-insert-text', handleInsertText as EventListener);
     return () => window.removeEventListener('rhizonote-insert-text', handleInsertText as EventListener);
-  }, [isActive, localContent, useCodeMirror]);
+  }, [isActive]);
 
   // Listen for toggle preview events from App.tsx (Command Palette or Shortcut)
   useEffect(() => {
@@ -682,7 +415,6 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
   }, [isActive]);
 
   const openNoteSearch = (replace = false) => {
-    if (!useCodeMirror) return;
     if (mode !== 'edit') {
       pendingNoteSearchRef.current = replace;
       setMode('edit');
@@ -712,7 +444,6 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
 
   // Restore/save this note's scroll position for the app session.
   useEffect(() => {
-    if (!useCodeMirror) return;
     const noteId = note.id;
     let cancelled = false;
     const container = scrollContainerRef.current;
@@ -748,7 +479,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
   // Ctrl+F / Ctrl+H open in-note search when focus is inside this editor
   // (including preview and the title), instead of the browser's find.
   useEffect(() => {
-    if (!isActive || !useCodeMirror) return;
+    if (!isActive) return;
     const handler = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
       const key = e.key.toLowerCase();
@@ -777,7 +508,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
     if (activeSearchQuery) setActiveSearchQuery('');
   };
 
-  // Optimization: Memoize existing titles for backdrop to prevent O(N) iteration on every keystroke
+  // Memoize existing titles to prevent O(N) iteration on every keystroke
   const existingTitles = useMemo(() => new Set(allNotes.filter(n => !n.deletedAt).map(n => n.title)), [allNotes]);
 
   // Duplicate detection - Use derived variable (displayTitle)
@@ -963,55 +694,21 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
 
   useEffect(() => {
       if (scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0;
-      if (textareaRef.current) {
-          textareaRef.current.scrollTop = 0;
-          textareaRef.current.setSelectionRange(0, 0);
-          prevSelectionRef.current = 0;
-          setCurrentLineIndex(-1);
-          if (isActive && mode === 'edit' && !useCodeMirror) setTimeout(() => textareaRef.current?.focus(), 10);
-      }
-      if (backdropRef.current) backdropRef.current.scrollTop = 0;
-      setShowPopup(false);
   }, [note.id]);
 
   useEffect(() => {
     if (mode === 'preview') {
         setSelectionMenu(null);
-        setShowPopup(false);
         return;
     }
     if (!isActive) return;
     // On mobile, don't autofocus when navigating between notes: the
     // on-screen keyboard would pop up on every random/link jump.
     // Explicit creation focus goes through focusRequest instead.
-    const shouldFocus = window.innerWidth >= 768;
-    if (useCodeMirror) {
-        // Selection is restored via initialSelection on mount; this covers
-        // the already-mounted editor (pane switch back).
-        if (shouldFocus) cmRef.current?.focus();
-    } else if (textareaRef.current) {
-        if (shouldFocus) textareaRef.current.focus();
-        const saved = savedBodySelectionRef.current;
-        if (saved) {
-            const length = textareaRef.current.value.length;
-            const anchor = Math.max(0, Math.min(saved.anchor, length));
-            const head = Math.max(0, Math.min(saved.head, length));
-            const direction = saved.direction ?? (anchor > head ? 'backward' : 'forward');
-            textareaRef.current.setSelectionRange(
-                Math.min(anchor, head),
-                Math.max(anchor, head),
-                direction,
-            );
-            setCursorIndex(head);
-            prevSelectionRef.current = head;
-            const line = textareaRef.current.value.substring(0, head).split('\n').length - 1;
-            setCurrentLineIndex(line);
-            backdropRef.current
-                ?.querySelector(`[data-line="${line}"]`)
-                ?.scrollIntoView({ block: 'nearest' });
-        }
-    }
-  }, [mode, isActive, useCodeMirror]);
+    // Selection is restored via initialSelection on mount; this covers
+    // the already-mounted editor (pane switch back).
+    if (window.innerWidth >= 768) cmRef.current?.focus();
+  }, [mode, isActive]);
 
   // Explicit focus request from App (new note / ghost / daily note creation).
   // Runs after the generic focus effects above so it wins.
@@ -1021,338 +718,19 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
         if (focusRequest.target === 'title') {
             titleRef.current?.focus();
             titleRef.current?.setSelectionRange(titleRef.current.value.length, titleRef.current.value.length);
-        } else if (!useCodeMirror && textareaRef.current) {
-            textareaRef.current.focus();
-            const pos = focusRequest.position === 'end' ? textareaRef.current.value.length : 0;
-            textareaRef.current.setSelectionRange(pos, pos);
         }
+        // Body focus goes through cmFocusSignal.
     }, 50);
     return () => clearTimeout(timer);
   }, [focusRequest, note.id, isActive]);
 
-  useEffect(() => {
-    if (!useCodeMirror && highlightedLine && highlightedLine.noteId === note.id) {
-        const timer = setTimeout(() => {
-            const targetLine = highlightedLine.lineIndex;
-            setCurrentLineIndex(targetLine);
-            const lines = displayContent.split('\n');
-            if (targetLine < lines.length) {
-                // 対象行の前までの文字数を計算（各行の長さ + 改行コード1文字）
-                const charIndex = lines.slice(0, targetLine).reduce((acc, line) => acc + line.length + 1, 0);
-                
-                if (textareaRef.current) {
-                    textareaRef.current.focus();
-                    textareaRef.current.setSelectionRange(charIndex, charIndex);
-                    
-                    // エディタの内部状態（カーソル位置管理）も更新
-                    setCursorIndex(charIndex);
-                    prevSelectionRef.current = charIndex;
-                }
-            }
-            if (backdropRef.current) {
-                const lineEl = backdropRef.current.querySelector(`[data-line="${targetLine}"]`);
-                if (lineEl) {
-                    lineEl.scrollIntoView({ block: 'center', behavior: 'smooth' });
-                }
-            }
-        }, 100);
-
-        return () => clearTimeout(timer);
-    }
-  }, [highlightedLine, note.id]);
-
-  useLayoutEffect(() => {
-    if (textareaRef.current) {
-        if (pendingSelectionRef.current) {
-            const { start, end, scrollLineIndex } = pendingSelectionRef.current;
-            textareaRef.current.setSelectionRange(start, end);
-            if (scrollLineIndex !== undefined && backdropRef.current) {
-                const lineEl = backdropRef.current.querySelector(`[data-line="${scrollLineIndex}"]`);
-                if (lineEl) lineEl.scrollIntoView({ block: 'nearest' });
-            }
-            const line = displayContent.substring(0, start).split('\n').length - 1;
-            setCurrentLineIndex(line);
-            prevSelectionRef.current = start;
-            savedBodySelectionRef.current = { anchor: start, head: end, direction: 'forward' };
-            pendingSelectionRef.current = null;
-            pendingCursorRef.current = null;
-        } else if (pendingCursorRef.current !== null) {
-            textareaRef.current.setSelectionRange(pendingCursorRef.current, pendingCursorRef.current);
-            const pos = pendingCursorRef.current;
-            prevSelectionRef.current = pos;
-            savedBodySelectionRef.current = { anchor: pos, head: pos, direction: 'none' };
-            const line = displayContent.substring(0, pos).split('\n').length - 1;
-            setCurrentLineIndex(line);
-            pendingCursorRef.current = null;
-        }
-    }
-  });
-
-  const updateLineTracking = () => {
-      if (textareaRef.current) {
-          const pos = textareaRef.current.selectionStart;
-          prevSelectionRef.current = pos;
-          const line = displayContent.substring(0, pos).split('\n').length - 1;
-          setCurrentLineIndex(line);
-      }
-  };
-
-  const checkAutocomplete = (currentCursor: number, text: string) => {
-    const textBefore = text.slice(0, currentCursor);
-    const lastOpen = textBefore.lastIndexOf('[[');
-    const lastClose = textBefore.lastIndexOf(']]');
-    if (lastOpen !== -1 && lastOpen > lastClose) {
-        const query = textBefore.slice(lastOpen + 2);
-        if (!query.includes('\n') && !query.includes('`')) {
-            setPopupQuery(query);
-            setShowPopup(true);
-            const coords = measureSelection(currentCursor, currentCursor);
-            if (coords && containerRef.current) {
-                 const containerRect = containerRef.current.getBoundingClientRect();
-                 const lineHeight = 24; 
-                 const topPos = containerRect.top + coords.top + lineHeight; 
-                 const left = containerRect.left + coords.left;
-                 const POPUP_EST_HEIGHT = 240; 
-                 const viewportHeight = window.innerHeight;
-                 if (topPos + POPUP_EST_HEIGHT > viewportHeight) {
-                    const bottom = viewportHeight - (containerRect.top + coords.top) - 4;
-                    setPopupPos({ bottom, left });
-                 } else {
-                    setPopupPos({ top: topPos, left });
-                 }
-            }
-            return;
-        }
-    }
-    setShowPopup(false);
-  };
-
-  const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    const newVal = e.target.value;
-    const newCursorPos = e.target.selectionStart;
-    
-    updateContent(newVal);
-    clearSearchHighlight(); // Clear highlight on typing
-    
-    setCursorIndex(newCursorPos);
-    prevSelectionRef.current = newCursorPos;
-    savedBodySelectionRef.current = {
-        anchor: e.target.selectionStart,
-        head: e.target.selectionEnd,
-        direction: e.target.selectionDirection,
-    };
-    const line = newVal.substring(0, newCursorPos).split('\n').length - 1;
-    setCurrentLineIndex(line);
-    setSelectionMenu(null);
-    checkAutocomplete(newCursorPos, newVal);
-  };
-
-  const handleMouseMove = (e: React.MouseEvent<HTMLTextAreaElement>) => {
-      if (!textareaRef.current) return;
-      
-      textareaRef.current.style.pointerEvents = 'none';
-      const el = document.elementFromPoint(e.clientX, e.clientY);
-      textareaRef.current.style.pointerEvents = 'auto';
-      
-      let cursor = 'text';
-      let newHoveredImage = null;
-
-      if (el) {
-          if (el.hasAttribute('data-link-title') || el.hasAttribute('data-url')) {
-              cursor = 'pointer';
-          }
-          
-          const imgUrl = el.getAttribute('data-image-preview');
-          if (imgUrl) {
-              newHoveredImage = imgUrl;
-          }
-      }
-      
-      if (textareaRef.current.style.cursor !== cursor) textareaRef.current.style.cursor = cursor;
-      if (hoveredImageUrl !== newHoveredImage) {
-          setHoveredImageUrl(newHoveredImage);
-      }
-  };
-  
-  const measureSelection = (start: number, end: number) => {
-    if (!textareaRef.current) return null;
-    const textarea = textareaRef.current;
-    const div = document.createElement('div');
-    const styles = window.getComputedStyle(textarea);
-    const props = [
-        'font-family', 'font-size', 'font-weight', 'font-style', 'letter-spacing', 'line-height', 
-        'text-transform', 'word-spacing', 'text-indent', 'white-space', 'word-break', 'overflow-wrap',
-        'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
-        'border-width', 'box-sizing'
-    ];
-    props.forEach(prop => div.style.setProperty(prop, styles.getPropertyValue(prop)));
-    div.style.position = 'fixed';
-    div.style.top = '-9999px';
-    div.style.left = '-9999px';
-    div.style.width = styles.width;
-    div.style.height = 'auto';
-    div.style.visibility = 'hidden';
-    const content = textarea.value;
-    const before = content.substring(0, start);
-    const selected = content.substring(start, end);
-    const after = content.substring(end);
-    div.textContent = before;
-    const span = document.createElement('span');
-    span.textContent = selected;
-    div.appendChild(span);
-    div.appendChild(document.createTextNode(after));
-    document.body.appendChild(div);
-    const spanRect = span.getBoundingClientRect();
-    const divRect = div.getBoundingClientRect();
-    const relativeTop = spanRect.top - divRect.top;
-    const relativeLeft = spanRect.left - divRect.left;
-    const width = spanRect.width;
-    document.body.removeChild(div);
-    return { top: relativeTop, left: relativeLeft + (width / 2) };
-  };
-
-  const updateSelectionMenu = () => {
-    if (!textareaRef.current || !containerRef.current) return;
-    const start = textareaRef.current.selectionStart;
-    const end = textareaRef.current.selectionEnd;
-    savedBodySelectionRef.current = {
-        anchor: start,
-        head: end,
-        direction: textareaRef.current.selectionDirection,
-    };
-    if (start !== end) {
-        const text = displayContent.substring(start, end);
-        let top = 0;
-        let left = 0;
-        const coords = measureSelection(start, end);
-        let showBelow = false; 
-        if (coords) {
-            top = coords.top;
-            left = coords.left;
-            if (top < 50) showBelow = true;
-        }
-        const containerWidth = containerRef.current.getBoundingClientRect().width;
-        left = Math.max(90, Math.min(left, containerWidth - 90));
-        setSelectionMenu({ top, left, text, start, end, showBelow });
-    } else {
-        setSelectionMenu(null);
-    }
-  };
-
-  const handleMouseDown = (e: React.MouseEvent<HTMLTextAreaElement>) => {
-      clearSearchHighlight(); // Clear highlight on click
-      if (textareaRef.current) {
-          textareaRef.current.style.pointerEvents = 'none';
-          const el = document.elementFromPoint(e.clientX, e.clientY);
-          textareaRef.current.style.pointerEvents = 'auto';
-          if (el) {
-              const url = el.getAttribute('data-url');
-              const wikiLink = el.getAttribute('data-link-title');
-              if (url || wikiLink) {
-                  e.preventDefault(); 
-                  e.stopPropagation(); 
-                  isLinkClickRef.current = true; 
-                  if (url) window.open(url, '_blank');
-                  if (wikiLink) onLinkClick(wikiLink);
-                  return;
-              }
-          }
-          prevSelectionRef.current = textareaRef.current.selectionStart;
-      }
-      isLinkClickRef.current = false;
-  };
-
-  const handleMouseUp = () => {
-    if (isLinkClickRef.current) {
-        isLinkClickRef.current = false;
-        return; 
-    }
-    updateSelectionMenu();
-    if (textareaRef.current) {
-        const pos = textareaRef.current.selectionStart;
-        const line = displayContent.substring(0, pos).split('\n').length - 1;
-        setCurrentLineIndex(line);
-        checkAutocomplete(pos, displayContent);
-    }
-  };
-
-  const handleTouchStart = (e: React.TouchEvent<HTMLTextAreaElement>) => {
-    clearSearchHighlight(); // Clear highlight on touch
-    if (e.touches.length !== 1 || !textareaRef.current) return;
-    if (textareaRef.current.selectionStart !== textareaRef.current.selectionEnd) {
-        return;
-    }
-
-    const touch = e.touches[0];
-    touchCursorRef.current = {
-        startX: touch.clientX,
-        startY: touch.clientY,
-        startSelection: textareaRef.current.selectionStart,
-        active: false 
-    };
-  };
-
-  const handleTouchMove = (e: React.TouchEvent<HTMLTextAreaElement>) => {
-    if (!touchCursorRef.current || !textareaRef.current) return;
-
-    const touch = e.touches[0];
-    const deltaX = touch.clientX - touchCursorRef.current.startX;
-    const deltaY = touch.clientY - touchCursorRef.current.startY;
-
-    if (!touchCursorRef.current.active) {
-        if (Math.abs(deltaX) > 10 && Math.abs(deltaX) > Math.abs(deltaY) * 1.5) {
-            touchCursorRef.current.active = true;
-        } else if (Math.abs(deltaY) > 10) {
-            touchCursorRef.current = null;
-            return;
-        }
-    }
-
-    if (touchCursorRef.current?.active) {
-        if (e.cancelable) e.preventDefault();
-
-        const charsMove = Math.round(deltaX / 12);
-        const newPos = Math.max(0, Math.min(displayContent.length, touchCursorRef.current.startSelection + charsMove));
-
-        if (textareaRef.current.selectionStart !== newPos) {
-            textareaRef.current.setSelectionRange(newPos, newPos);
-            
-            const line = displayContent.substring(0, newPos).split('\n').length - 1;
-            setCurrentLineIndex(line);
-            setCursorIndex(newPos);
-            
-            setSelectionMenu(null);
-        }
-    }
-  };
-
-  const handleTouchEnd = () => {
-    touchCursorRef.current = null;
-    handleMouseUp(); 
-  };
-  
   const handleWrapText = (wrapper: string) => {
     if (!selectionMenu) return;
     const { start, end, text } = selectionMenu;
-    const isWiki = wrapper === '[[';
-    let prefix = wrapper;
-    let suffix = wrapper;
-    if (isWiki) {
-        prefix = '[[';
-        suffix = ']]';
-    }
-    if (useCodeMirror) {
-        cmRef.current?.replaceRange(start, end, prefix + text + suffix, start + prefix.length + text.length + suffix.length);
-        setSelectionMenu(null);
-        return;
-    }
-    const newValue = displayContent.substring(0, start) + prefix + text + suffix + displayContent.substring(end);
-    updateContent(newValue);
+    const prefix = wrapper === '[[' ? '[[' : wrapper;
+    const suffix = wrapper === '[[' ? ']]' : wrapper;
+    cmRef.current?.replaceRange(start, end, prefix + text + suffix, start + prefix.length + text.length + suffix.length);
     setSelectionMenu(null);
-    if(textareaRef.current) {
-        textareaRef.current.focus();
-        pendingCursorRef.current = start + prefix.length + text.length + suffix.length;
-    }
   };
 
   const handleExtractNote = () => {
@@ -1364,288 +742,8 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
     content += `\n\nfrom [[${note.title}]]`;
     if (!title) return;
     onCreateNoteWithContent(title, content);
-    if (useCodeMirror) {
-        cmRef.current?.replaceRange(start, end, `[[${title}]]`, start + title.length + 4);
-        setSelectionMenu(null);
-        return;
-    }
-    const newValue = displayContent.substring(0, start) + `[[${title}]]` + displayContent.substring(end);
-    updateContent(newValue);
+    cmRef.current?.replaceRange(start, end, `[[${title}]]`, start + title.length + 4);
     setSelectionMenu(null);
-    if(textareaRef.current) {
-        textareaRef.current.focus();
-        pendingCursorRef.current = start + title.length + 4; 
-    }
-  };
-
-  const handleContentClick = (e: React.MouseEvent<HTMLTextAreaElement>) => {
-    updateSelectionMenu();
-    const target = e.target as HTMLTextAreaElement;
-    const currentClickIndex = target.selectionStart;
-    const content = displayContent;
-    const lineStart = content.lastIndexOf('\n', currentClickIndex - 1) + 1;
-    let lineEnd = content.indexOf('\n', currentClickIndex);
-    if (lineEnd === -1) lineEnd = content.length;
-    const lineText = content.slice(lineStart, lineEnd);
-    const taskRegex = /^(\s*)([-*]|\d+\.)\s+\[([ x])\]/;
-    const match = lineText.match(taskRegex);
-    if (match) {
-        const fullPrefixLen = match[0].length;
-        const openBracketPos = lineStart + fullPrefixLen - 3;
-        const closeBracketPos = lineStart + fullPrefixLen - 1;
-        if (currentClickIndex >= openBracketPos && currentClickIndex <= closeBracketPos + 1) {
-            const isChecked = match[3] === 'x';
-            const newState = isChecked ? ' ' : 'x';
-            const charIndex = lineStart + fullPrefixLen - 2;
-            const newContent = content.slice(0, charIndex) + newState + content.slice(charIndex + 1);
-            pendingCursorRef.current = currentClickIndex;
-            updateContent(newContent);
-            updateLineTracking(); 
-            return;
-        }
-    }
-    updateLineTracking();
-    checkAutocomplete(currentClickIndex, content);
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    const target = e.currentTarget as HTMLTextAreaElement;
-    
-    // Clear search highlight on any key press
-    clearSearchHighlight();
-
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
-        e.preventDefault();
-        const start = target.selectionStart;
-        const end = target.selectionEnd;
-        if (start !== end) {
-            const text = target.value.substring(start, end);
-            const wrapper = '**';
-            const newValue = target.value.substring(0, start) + wrapper + text + wrapper + target.value.substring(end);
-            updateContent(newValue);
-            pendingSelectionRef.current = { start: start, end: end + 4 };
-        }
-        return;
-    }
-
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'i') {
-        e.preventDefault();
-        const start = target.selectionStart;
-        const end = target.selectionEnd;
-        if (start !== end) {
-            const text = target.value.substring(start, end);
-            const wrapper = '*';
-            const newValue = target.value.substring(0, start) + wrapper + text + wrapper + target.value.substring(end);
-            updateContent(newValue);
-            pendingSelectionRef.current = { start: start, end: end + 2 };
-        }
-        return;
-    }
-    if ((e.metaKey || e.ctrlKey) && e.key === '[') {
-        const start = target.selectionStart;
-        const end = target.selectionEnd;
-        if (start !== end) {
-            e.preventDefault();
-            e.stopPropagation(); 
-            const text = target.value.substring(start, end);
-            const newValue = target.value.substring(0, start) + `[[${text}]]` + target.value.substring(end);
-            updateContent(newValue);
-            pendingCursorRef.current = end + 4; 
-            return;
-        }
-    }
-    if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'e') {
-        e.preventDefault();
-        const start = target.selectionStart;
-        const end = target.selectionEnd;
-        if (start !== end) {
-            const text = displayContent.substring(start, end);
-            if (!onCreateNoteWithContent) return;
-            const lines = text.split('\n');
-            const title = lines[0].trim();
-            let content = lines.length > 1 ? lines.slice(1).join('\n').trim() : '';
-            content += `\n\nfrom [[${note.title}]]`;
-            if (title) {
-                 onCreateNoteWithContent(title, content);
-                 const newValue = displayContent.substring(0, start) + `[[${title}]]` + displayContent.substring(end);
-                 pendingCursorRef.current = start + title.length + 4;
-                 updateContent(newValue);
-                 setSelectionMenu(null); 
-            }
-        }
-        return;
-    }
-    if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'c') {
-        e.preventDefault();
-        const start = target.selectionStart;
-        const value = target.value;
-        const lineStart = value.lastIndexOf('\n', start - 1) + 1;
-        let lineEnd = value.indexOf('\n', start);
-        if (lineEnd === -1) lineEnd = value.length;
-        const currentLine = value.slice(lineStart, lineEnd);
-        let newLine = currentLine;
-        let newPos = start;
-        const cycled = cycleListMarker(currentLine);
-        newLine = cycled.line;
-        const indentLength = currentLine.match(/^\s*/)![0].length;
-        if (cycled.cursorShift > 0) {
-            if (start >= lineStart + indentLength) newPos = start + cycled.cursorShift;
-        } else if (cycled.cursorShift < 0) {
-            if (start >= lineStart + indentLength - cycled.cursorShift) newPos = start + cycled.cursorShift;
-            else if (start > lineStart + indentLength) newPos = lineStart + indentLength;
-        }
-        const newValue = value.slice(0, lineStart) + newLine + value.slice(lineEnd);
-        updateContent(newValue);
-        pendingCursorRef.current = newPos;
-        return;
-    }
-    if ((e.metaKey || e.ctrlKey) && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
-        e.preventDefault();
-        const start = target.selectionStart;
-        const end = target.selectionEnd;
-        const value = target.value;
-        const lines = value.split('\n');
-        const startLineIndex = value.substring(0, start).split('\n').length - 1;
-        let endLineIndex = value.substring(0, end).split('\n').length - 1;
-        if (end > start && value[end - 1] === '\n') {
-             const linesUntilEnd = value.substring(0, end).split('\n');
-             if (linesUntilEnd[linesUntilEnd.length - 1] === '') {
-                 endLineIndex = Math.max(startLineIndex, endLineIndex - 1);
-             }
-        }
-        if (e.key === 'ArrowUp' && startLineIndex > 0) {
-            const lineToMoveDown = lines[startLineIndex - 1];
-            const blockToMove = lines.slice(startLineIndex, endLineIndex + 1);
-            lines.splice(startLineIndex, blockToMove.length);
-            lines.splice(startLineIndex - 1, 0, ...blockToMove);
-            const newContent = lines.join('\n');
-            updateContent(newContent);
-            const shiftAmount = -(lineToMoveDown.length + 1);
-            pendingSelectionRef.current = { start: start + shiftAmount, end: end + shiftAmount, scrollLineIndex: startLineIndex - 1 };
-        } 
-        else if (e.key === 'ArrowDown' && endLineIndex < lines.length - 1) {
-             const lineToMoveUp = lines[endLineIndex + 1];
-             const blockToMove = lines.slice(startLineIndex, endLineIndex + 1);
-             lines.splice(startLineIndex, blockToMove.length);
-             lines.splice(startLineIndex + 1, 0, ...blockToMove);
-             const newContent = lines.join('\n');
-             updateContent(newContent);
-             const shiftAmount = lineToMoveUp.length + 1;
-             pendingSelectionRef.current = { start: start + shiftAmount, end: end + shiftAmount, scrollLineIndex: endLineIndex + 1 };
-        }
-        return;
-    }
-    if (e.key === 'Tab') {
-        e.preventDefault();
-        const start = target.selectionStart;
-        const end = target.selectionEnd;
-        const value = target.value;
-
-        const startLineStart = value.lastIndexOf('\n', start - 1) + 1;
-        let endLineEnd = value.indexOf('\n', end);
-        if (endLineEnd === -1) endLineEnd = value.length;
-
-        const activeLines = value.substring(startLineStart, endLineEnd).split('\n');
-
-        if (e.shiftKey) {
-            const newLines = activeLines.map(line => {
-                if (line.startsWith('  ')) return line.substring(2);
-                if (line.startsWith('\t')) return line.substring(1);
-                return line;
-            });
-            const newBlock = newLines.join('\n');
-            const newValue = value.substring(0, startLineStart) + newBlock + value.substring(endLineEnd);
-            updateContent(newValue);
-            if (start === end) {
-                const deletedLength = activeLines[0].length - newLines[0].length;
-                pendingCursorRef.current = Math.max(startLineStart, start - deletedLength);
-            } else {
-                pendingSelectionRef.current = {
-                    start: startLineStart,
-                    end: startLineStart + newBlock.length
-                };
-            }
-        } else {
-            if (start === end) {
-                const newValue = value.substring(0, startLineStart) + '  ' + value.substring(startLineStart);
-                updateContent(newValue);
-                pendingCursorRef.current = start + 2;
-                return;
-            }
-            const newLines = activeLines.map(line => '  ' + line);
-            const newBlock = newLines.join('\n');
-            const newValue = value.substring(0, startLineStart) + newBlock + value.substring(endLineEnd);
-            updateContent(newValue);
-            pendingSelectionRef.current = {
-                start: startLineStart,
-                end: startLineStart + newBlock.length
-            };
-        }
-        return;
-    }
-    if (showPopup) {
-       if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'Enter') {
-           if (e.key === 'Enter') e.preventDefault();
-           return;
-       }
-    }
-    if (e.key === 'Enter') {
-      const target = e.target as HTMLTextAreaElement;
-      const start = target.selectionStart;
-      const value = target.value;
-      const currentLineStart = value.lastIndexOf('\n', start - 1) + 1;
-      const currentLineEnd = value.indexOf('\n', start);
-      const currentLine = value.slice(currentLineStart, currentLineEnd === -1 ? undefined : currentLineEnd);
-      const listMatch = currentLine.match(/^(\s*)([-*]|\d+\.)\s/);
-      if (listMatch) {
-        e.preventDefault();
-        const basePrefix = listMatch[0];
-        const taskRegex = /^(\s*)([-*]|\d+\.)\s+\[([ x])\]\s/;
-        const taskMatch = currentLine.match(taskRegex);
-        const fullPrefix = taskMatch ? taskMatch[0] : basePrefix;
-        if (currentLine.trim() === fullPrefix.trim()) {
-            const newValue = value.slice(0, currentLineStart) + value.slice(start);
-            pendingCursorRef.current = currentLineStart;
-            updateContent(newValue);
-        } else if (start <= currentLineStart + fullPrefix.length) {
-            // Cursor at or before the marker: plain newline, no new marker.
-            const newValue = value.slice(0, start) + '\n' + value.slice(start);
-            pendingCursorRef.current = start + 1;
-            updateContent(newValue);
-        } else {
-            let nextPrefix = basePrefix;
-            const numMatch = basePrefix.match(/^(\s*)(\d+)\.\s/);
-            if (numMatch) {
-                const num = parseInt(numMatch[2], 10);
-                nextPrefix = `${numMatch[1]}${num + 1}. `;
-            }
-            if (taskMatch) nextPrefix = nextPrefix.trimEnd() + ' [ ] ';
-            const newValue = value.slice(0, start) + '\n' + nextPrefix + value.slice(start);
-            pendingCursorRef.current = start + 1 + nextPrefix.length;
-            updateContent(newValue);
-        }
-      }
-    }
-  };
-
-  const handleKeyUp = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    updateLineTracking();
-    updateSelectionMenu();
-    const target = e.target as HTMLTextAreaElement;
-    checkAutocomplete(target.selectionStart, displayContent);
-  };
-
-  const insertWikiLink = (title: string) => {
-    if (!textareaRef.current) return;
-    const value = displayContent;
-    const textBeforeCursor = value.slice(0, cursorIndex);
-    const lastOpenBracket = textBeforeCursor.lastIndexOf('[[');
-    if (lastOpenBracket !== -1) {
-      const newValue = value.slice(0, lastOpenBracket) + `[[${title}]]` + value.slice(cursorIndex);
-      pendingCursorRef.current = lastOpenBracket + 2 + title.length + 2;
-      updateContent(newValue);
-      setShowPopup(false);
-    }
   };
 
   const handlePreviewTaskToggle = (taskIndex: number) => {
@@ -1692,10 +790,9 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
 
 
   // --- CodeMirror editor callbacks ---
-  const handleCodeMirrorChange = (value: string, cursor: number) => {
+  const handleCodeMirrorChange = (value: string) => {
     updateContent(value);
     clearSearchHighlight();
-    setCursorIndex(cursor);
   };
 
   const handleCodeMirrorSelectionChange = (anchor: number, head: number) => {
@@ -1787,7 +884,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                         // and move on to the body.
                         saveNow();
                         if (mode !== 'edit') setMode('edit');
-                        setTimeout(() => textareaRef.current?.focus(), 0);
+                        setTimeout(() => cmRef.current?.focus(), 50);
                     }
                 }}
                 className="note-title-input bg-transparent text-xl font-bold text-slate-800 dark:text-slate-200 focus:outline-none w-full mr-4 placeholder-slate-400 dark:placeholder-slate-600 resize-none overflow-hidden"
@@ -1826,7 +923,6 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                                     <span>{mode === 'edit' ? 'Switch to Reading View' : 'Switch to Editing View'}</span>
                                 </button>
 
-                                {useCodeMirror && (
                                     <button
                                         onClick={() => {
                                             setShowMobileMenu(false);
@@ -1837,7 +933,6 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                                         <Search size={18} />
                                         <span>Find / Replace in Note</span>
                                     </button>
-                                )}
 
                                 {/* 公開設定 (有効な場合のみ) */}
                                 {showPublishFeature && (
@@ -2053,7 +1148,6 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                         )}
                     </div>
 
-                    {useCodeMirror && (
                         <button
                             onClick={() => openNoteSearch(false)}
                             className="p-1.5 rounded transition-colors text-slate-400 dark:text-slate-500 hover:text-slate-800 dark:hover:text-slate-300"
@@ -2061,7 +1155,6 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                         >
                             <Search size={18} />
                         </button>
-                    )}
 
                     {/* プレビュー切り替えボタン (PC) */}
                     <button
@@ -2151,7 +1244,6 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
         <div className="flex flex-col min-h-full">
             {mode === 'edit' ? (
             <div className="relative w-full flex-1 min-h-[200px]" ref={containerRef}>
-                {useCodeMirror ? (
                 <React.Suspense fallback={<div className="px-6 pt-4 text-slate-400">Loading editor…</div>}>
                 <CodeMirrorEditor
                     ref={cmRef}
@@ -2176,55 +1268,6 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                     isActive={isActive}
                 />
                 </React.Suspense>
-                ) : (
-                <>
-                <Backdrop 
-                    ref={backdropRef}
-                    content={displayContent}
-                    activeLineIndex={currentLineIndex}
-                    activeSearchQuery={displaySearchQuery}
-                    existingTitles={existingTitles}
-                    hoveredImageUrl={hoveredImageUrl}
-                    fontSize={fontSize}
-                />
-
-                <textarea
-                ref={textareaRef}
-                value={displayContent}
-                onChange={handleChange}
-                onClick={handleContentClick}
-                onSelect={updateSelectionMenu}
-                onMouseDown={handleMouseDown}
-                onMouseMove={handleMouseMove}
-                onMouseLeave={() => { if(textareaRef.current) textareaRef.current.style.cursor = 'text'; }}
-                onMouseUp={handleMouseUp}
-                onTouchStart={handleTouchStart}
-                onTouchMove={handleTouchMove}
-                onTouchEnd={handleTouchEnd}
-                onKeyDown={handleKeyDown}
-                onKeyUp={handleKeyUp}
-                onBlur={() => {
-                    setSelectionMenu(null);
-                    saveNow();
-                }}
-                className={`absolute inset-0 w-full h-full px-6 pt-4 pb-12 bg-transparent caret-indigo-600 dark:caret-slate-200 font-sans resize-none focus:outline-none overflow-hidden z-10 text-transparent`}
-                style={{ fontSize: `${fontSize}px`, lineHeight: 1.6 }}
-                placeholder="Start typing..."
-                spellCheck={false}
-                />
-                
-                {showPopup && (
-                <WikiLinkPopup
-                    query={popupQuery}
-                    notes={linkCandidates}
-                    onSelect={insertWikiLink}
-                    position={popupPos}
-                    onClose={() => setShowPopup(false)}
-                    currentNoteId={note.id}
-                />
-                )}
-                </>
-                )}
                 {selectionMenu && (
                     <div
                         className={`

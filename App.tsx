@@ -6,7 +6,7 @@ import GridView from './components/GridView';
 import CommandPalette, { CommandItem } from './components/CommandPalette';
 import { Note, Folder, SortField, SortDirection, Theme } from './types';
 import { INITIAL_NOTES, INITIAL_FOLDERS } from './constants';
-import { Columns, Minimize2, Menu, ChevronLeft, ChevronRight, X, Moon, Sun, Leaf, Monitor, Type, PanelLeft, Calendar, Plus, Keyboard, CheckSquare, RefreshCw, LogOut, FileText, Clock, ArrowDownAz, ArrowUp, ArrowDown, Check, AlertCircle, Shuffle, Eye, Bookmark, Terminal, Download, Trash, FileJson, LayoutTemplate, Command, LayoutGrid, Globe, Edit3 } from 'lucide-react';
+import { Columns, Minimize2, Menu, ChevronLeft, ChevronRight, X, Moon, Sun, Leaf, Monitor, Type, PanelLeft, Calendar, Plus, Keyboard, CheckSquare, RefreshCw, LogOut, FileText, Clock, ArrowDownAz, ArrowUp, ArrowDown, Check, AlertCircle, Shuffle, Eye, Bookmark, Terminal, Download, Trash, FileJson, LayoutTemplate, Command, LayoutGrid, Globe, } from 'lucide-react';
 import { getDropboxAuthUrl, parseAuthTokenFromUrl, syncDropboxData, getNotePath, getFolderPath, RenameOperation, exchangeCodeForToken } from './utils/dropboxService';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
@@ -232,7 +232,6 @@ export default function App() {
   const [autoSync, setAutoSync] = useState(uiSettings.autoSync ?? true);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [showPublishFeature, setShowPublishFeature] = useState(uiSettings.showPublishFeature ?? false);
-  const [editorEngine, setEditorEngine] = useState<'legacy' | 'codemirror'>(uiSettings.editorEngine === 'legacy' ? 'legacy' : 'codemirror');
   const [publishSiteUrl, setPublishSiteUrl] = useState<string>(uiSettings.publishSiteUrl ?? 'https://morvra.github.io/rhizoroji/');
   const [fontFamily, setFontFamily] = useState<string>(uiSettings.fontFamily || DEFAULT_FONT_ID);
 
@@ -507,12 +506,11 @@ export default function App() {
           showTasks,
           autoSync,
           showPublishFeature,
-          editorEngine,
           publishSiteUrl,
           fontFamily
       };
       localStorage.setItem(LS_KEY_UI_SETTINGS, JSON.stringify(settings));
-  }, [fontSize, sidebarWidth, splitRatio, sidebarVisible, showTasks, autoSync, showPublishFeature, editorEngine, publishSiteUrl, fontFamily]);
+  }, [fontSize, sidebarWidth, splitRatio, sidebarVisible, showTasks, autoSync, showPublishFeature, publishSiteUrl, fontFamily]);
 
   useEffect(() => {
       const prefs = {
@@ -1786,7 +1784,6 @@ export default function App() {
                     return next;
                 })}
                 focusRequest={focusRequest}
-                editorEngine={editorEngine}
                 publishSiteUrl={publishSiteUrl}
                 onDeleteNote={handleDeleteNote}
                 onToggleBookmark={handleToggleBookmark}
@@ -2208,38 +2205,6 @@ export default function App() {
                             </button>
                         ))}
                     </div>
-                </div>
-
-                <div className="space-y-3">
-                    <div className="flex items-center gap-2 text-sm font-semibold text-gray-700 dark:text-slate-300">
-                        <Edit3 size={16} />
-                        <span>Editor</span>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2 bg-gray-100 dark:bg-slate-950 p-1 rounded-lg">
-                        <button
-                            onClick={() => setEditorEngine('codemirror')}
-                            className={`flex items-center justify-center gap-2 py-2 rounded-md text-sm font-medium transition-colors ${
-                                editorEngine === 'codemirror'
-                                ? 'bg-white dark:bg-slate-800 text-indigo-600 dark:text-white shadow-sm'
-                                : 'text-gray-500 hover:text-gray-900 dark:text-slate-500 dark:hover:text-slate-300'
-                            }`}
-                        >
-                            CodeMirror
-                        </button>
-                        <button
-                            onClick={() => setEditorEngine('legacy')}
-                            className={`flex items-center justify-center gap-2 py-2 rounded-md text-sm font-medium transition-colors ${
-                                editorEngine === 'legacy'
-                                ? 'bg-white dark:bg-slate-800 text-indigo-600 dark:text-white shadow-sm'
-                                : 'text-gray-500 hover:text-gray-900 dark:text-slate-500 dark:hover:text-slate-300'
-                            }`}
-                        >
-                            Legacy
-                        </button>
-                    </div>
-                    <p className="text-xs text-gray-500 dark:text-slate-500">
-                        CodeMirror shows images inline while editing. Switch back to Legacy if anything feels off.
-                    </p>
                 </div>
 
                 <div className="space-y-3 pt-4 border-t border-gray-200 dark:border-slate-800">
