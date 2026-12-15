@@ -354,14 +354,16 @@ function buildDecorations(view: EditorView, ctx: DecorationContext): DecorationS
   return Decoration.set(ranges, true);
 }
 
-// A Markdown link previews as its text only, so the visual column of the
-// text start maps to the source position right after "[". Landing there
-// on vertical movement feels off once the source expands, so snap the
-// landing to the outside of the link: before "[" at the text start,
-// after ")" at the text end (or anywhere inside the hidden syntax).
-// Lines the selection already overlaps are expanded, not previewed, and
-// code-block lines never preview; both are left alone.
-function snapLinkLanding(view: EditorView, pos: number): number {
+// Previewed constructs hide part of their source, so a visual column
+// maps to a source position inside the hidden syntax: a Markdown link's
+// text start is right after "[", and a task line's left edge is right
+// before "[ ]" (the "- " marker is hidden). Landing there on vertical
+// movement feels off once the source expands, so snap the landing to
+// the outside of the construct: before "[" / the list marker at the
+// start, after ")" / the checkbox at the end. Lines the selection
+// already overlaps are expanded, not previewed, and code-block lines
+// never preview; both are left alone.
+function snapPreviewLanding(view: EditorView, pos: number): number {
   const { state } = view;
   const line = state.doc.lineAt(pos);
   const selection = state.selection.main;
@@ -373,6 +375,16 @@ function snapLinkLanding(view: EditorView, pos: number): number {
   }
   if (inCodeBlock) return pos;
   for (const token of tokenizeLine(line.text)) {
+    if (token.type === 'task') {
+      const indentLength = line.text.match(/^\s*/)?.[0].length ?? 0;
+      const markerFrom = line.from + indentLength;
+      const checkboxTo = line.from + token.to;
+      if (pos >= markerFrom && pos < checkboxTo) return markerFrom;
+      if (pos === checkboxTo) {
+        return line.text[token.to] === ' ' ? checkboxTo + 1 : checkboxTo;
+      }
+      continue;
+    }
     if (token.type !== 'link') continue;
     const from = line.from + token.from;
     const to = line.from + token.to;
@@ -390,7 +402,7 @@ function moveVertical(forward: boolean, extend: boolean) {
     let selection;
     if (extend) {
       const moved = view.moveVertically(range, forward);
-      const head = snapLinkLanding(view, moved.head);
+      const head = snapPreviewLanding(view, moved.head);
       selection = EditorSelection.range(range.anchor, head, moved.goalColumn, undefined, moved.assoc);
     } else if (!range.empty) {
       selection = EditorSelection.cursor(forward ? range.to : range.from);
@@ -399,7 +411,7 @@ function moveVertical(forward: boolean, extend: boolean) {
       if (moved.head === range.head) {
         selection = view.moveToLineBoundary(range, forward);
       } else {
-        const head = snapLinkLanding(view, moved.head);
+        const head = snapPreviewLanding(view, moved.head);
         selection = EditorSelection.cursor(head, moved.assoc, undefined, moved.goalColumn);
       }
     }
