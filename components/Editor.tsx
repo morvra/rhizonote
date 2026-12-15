@@ -306,7 +306,7 @@ const NoteCard: React.FC<NoteCardProps> = ({ note, onLinkClick, direction = null
         >
             <div className="flex gap-2 flex-1 min-h-0">
                 <div className={`flex flex-col flex-1 min-w-0 ${thumbnail ? 'pr-[82px]' : ''} ${(direction === 'in' || direction === 'mutual') ? 'pb-4' : ''}`}>
-                    <h3 className={`font-bold mb-1 ${thumbnail ? 'line-clamp-2 break-words' : 'truncate'} text-[13px] leading-snug ${note.isGhost ? 'text-slate-600 dark:text-slate-400 italic' : 'text-slate-800 dark:text-slate-200'}`}>
+                    <h3 className={`font-bold mb-1 ${thumbnail ? 'line-clamp-2 break-all' : 'truncate'} text-[13px] leading-snug ${note.isGhost ? 'text-slate-600 dark:text-slate-400 italic' : 'text-slate-800 dark:text-slate-200'}`}>
                         {note.title}
                     </h3>
                     <p className={`text-[11px] text-slate-500 dark:text-slate-400 ${thumbnail ? 'line-clamp-2' : 'line-clamp-3'} mb-auto whitespace-pre-wrap leading-relaxed`}>
