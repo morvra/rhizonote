@@ -1966,9 +1966,6 @@ export default function App() {
             </div>
             
             <div className="flex items-center gap-2">
-                <span className="text-xs text-slate-500 dark:text-slate-500 hidden sm:inline mr-2">
-                    {panes[1] !== null ? 'Split View Active' : 'Single View'}
-                </span>
                 <button 
                     onClick={toggleSplitView}
                     className="p-1 text-slate-500 dark:text-slate-400 hover:bg-gray-200 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white rounded transition-colors"
