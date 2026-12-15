@@ -5,7 +5,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { EditorState, Prec, StateEffect, StateField, Transaction } from '@codemirror/state';
+import { EditorSelection, EditorState, Prec, StateEffect, StateField, Transaction } from '@codemirror/state';
 import {
   Decoration,
   DecorationSet,
@@ -354,6 +354,61 @@ function buildDecorations(view: EditorView, ctx: DecorationContext): DecorationS
   return Decoration.set(ranges, true);
 }
 
+// A Markdown link previews as its text only, so the visual column of the
+// text start maps to the source position right after "[". Landing there
+// on vertical movement feels off once the source expands, so snap the
+// landing to the outside of the link: before "[" at the text start,
+// after ")" at the text end (or anywhere inside the hidden syntax).
+// Lines the selection already overlaps are expanded, not previewed, and
+// code-block lines never preview; both are left alone.
+function snapLinkLanding(view: EditorView, pos: number): number {
+  const { state } = view;
+  const line = state.doc.lineAt(pos);
+  const selection = state.selection.main;
+  if (selection.from <= line.to && selection.to >= line.from) return pos;
+  if (isCodeFence(line.text)) return pos;
+  let inCodeBlock = false;
+  for (let n = 1; n < line.number; n++) {
+    if (isCodeFence(state.doc.line(n).text)) inCodeBlock = !inCodeBlock;
+  }
+  if (inCodeBlock) return pos;
+  for (const token of tokenizeLine(line.text)) {
+    if (token.type !== 'link') continue;
+    const from = line.from + token.from;
+    const to = line.from + token.to;
+    const textFrom = from + 1;
+    const textTo = textFrom + (token.title?.length ?? 0);
+    if (pos >= from && pos <= textFrom) return from;
+    if (pos >= textTo && pos <= to) return to;
+  }
+  return pos;
+}
+
+function moveVertical(forward: boolean, extend: boolean) {
+  return (view: EditorView): boolean => {
+    const range = view.state.selection.main;
+    let selection;
+    if (extend) {
+      const moved = view.moveVertically(range, forward);
+      const head = snapLinkLanding(view, moved.head);
+      selection = EditorSelection.range(range.anchor, head, moved.goalColumn, undefined, moved.assoc);
+    } else if (!range.empty) {
+      selection = EditorSelection.cursor(forward ? range.to : range.from);
+    } else {
+      const moved = view.moveVertically(range, forward);
+      if (moved.head === range.head) {
+        selection = view.moveToLineBoundary(range, forward);
+      } else {
+        const head = snapLinkLanding(view, moved.head);
+        selection = EditorSelection.cursor(head, moved.assoc, undefined, moved.goalColumn);
+      }
+    }
+    if (selection.eq(view.state.selection.main, true)) return false;
+    view.dispatch({ selection, scrollIntoView: true, userEvent: 'select' });
+    return true;
+  };
+}
+
 const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProps>(
   (props, ref) => {
     const rootRef = useRef<HTMLDivElement>(null);
@@ -611,6 +666,8 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
             { key: 'Mod-ArrowDown', run: moveLineDown },
             { key: 'Tab', run: indentMore, shift: indentLess },
             { key: 'Enter', run: enterListContinuation },
+            { key: 'ArrowUp', run: moveVertical(false, false), shift: moveVertical(false, true) },
+            { key: 'ArrowDown', run: moveVertical(true, false), shift: moveVertical(true, true) },
             ...defaultKeymap,
             ...historyKeymap,
           ]),
