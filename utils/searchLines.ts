@@ -35,15 +35,22 @@ export function noteMatches(title: string, content: string, query: string): bool
   return matchesGroups(`${title}\n${content}`, groups);
 }
 
-/** Lines matching the query (case-insensitive), in document order. */
+/** Lines containing a term of a satisfied group; AND terms may span lines. */
 export function findMatchingLines(content: string, query: string): MatchingLine[] {
   if (!query || !content) return [];
   const groups = parseQuery(query);
   if (!groups.length) return [];
+  const lowerContent = content.toLowerCase();
+  const satisfied = groups.filter((group) =>
+    group.every((term) => lowerContent.includes(term.toLowerCase())),
+  );
+  if (!satisfied.length) return [];
+  const terms = [...new Set(satisfied.flat())].map((t) => t.toLowerCase());
   const out: MatchingLine[] = [];
   const lines = content.split('\n');
   for (let i = 0; i < lines.length; i++) {
-    if (matchesGroups(lines[i], groups)) {
+    const lower = lines[i].toLowerCase();
+    if (terms.some((term) => lower.includes(term))) {
       out.push({ lineIndex: i, text: lines[i].trim() });
     }
   }
