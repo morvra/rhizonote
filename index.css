@@ -97,9 +97,13 @@ body {
   cursor: pointer;
 }
 .cm-editor .cm-fold-marker {
-  font-size: 15px;
-  line-height: 1.6;
-  opacity: 0.35;
+  /* Bigger glyph without widening the gutter: the triangle sits in a
+     small em box, so scale it up inside the same gutter width. */
+  font-size: 20px;
+  line-height: 1;
+  display: inline-block;
+  transform: translateY(1px);
+  opacity: 0.45;
 }
 .cm-editor .cm-foldGutter .cm-gutterElement:hover .cm-fold-marker {
   opacity: 0.9;
@@ -785,4 +789,12 @@ body {
 /* Search inputs have their own clear button; hide the native one. */
 input[type='search']::-webkit-search-cancel-button {
   display: none;
+}
+
+.theme-rhizoroji .cm-editor .cm-fold-placeholder {
+  background: var(--rz-accent-soft);
+  color: var(--rz-accent);
+}
+.theme-rhizoroji .cm-editor .cm-foldGutter .cm-gutterElement:hover .cm-fold-marker {
+  color: var(--rz-accent);
 }
