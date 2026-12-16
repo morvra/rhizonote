@@ -6,16 +6,36 @@ export const pad2 = (n) => String(n).padStart(2, '0');
 export const formatDateTitle = (date) =>
   `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
 
+export const youtubeVideoId = (url) => {
+  try {
+    const u = new URL(url);
+    const host = u.hostname.replace(/^www\.|^m\./, '');
+    if (host === 'youtu.be') return u.pathname.slice(1).split('/')[0] || null;
+    if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+      if (u.pathname === '/watch') return u.searchParams.get('v');
+      const m = u.pathname.match(/^\/(shorts|live|embed)\/([^/]+)/);
+      if (m) return m[2];
+    }
+  } catch { /* not a URL */ }
+  return null;
+};
+
 export const memoLine = (text, date = new Date(), pageLink = null, linkPosition = 'after') => {
   const head = `- ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
   const memo = text.trim();
   if (!pageLink?.url) return `${head} ${memo}`;
   const title = (pageLink.title || pageLink.url).replaceAll('[', '［').replaceAll(']', '］');
   const link = `[${title}](${pageLink.url})`;
-  if (!memo) return `${head} ${link}`;
-  if (linkPosition === 'before') return `${head} ${link} ${memo}`;
-  if (linkPosition === 'newline') return `${head} ${memo}\n  ${link}`;
-  return `${head} ${memo} ${link}`;
+  let line;
+  if (!memo) line = `${head} ${link}`;
+  else if (linkPosition === 'before') line = `${head} ${link} ${memo}`;
+  else if (linkPosition === 'newline') line = `${head} ${memo}\n  ${link}`;
+  else line = `${head} ${memo} ${link}`;
+  // YouTube links get a thumbnail on the next line (mqdefault: true
+  // aspect, small), same form the diary compilation used.
+  const videoId = youtubeVideoId(pageLink.url);
+  if (videoId) line += `\n![](https://img.youtube.com/vi/${videoId}/mqdefault.jpg)`;
+  return line;
 };
 
 const randomId = () => Math.random().toString(36).slice(2, 11);
