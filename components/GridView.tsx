@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect, useLayoutEffect } from 'react';
 import { Note, SortField, SortDirection } from '../types';
 import { Search, X, Clock, Calendar, ArrowDownAz, ArrowUp, ArrowDown, Globe, Bookmark } from 'lucide-react';
-import { findMatchingLines, splitMatch } from '../utils/searchLines';
+import { findMatchingLines, highlightSegments, noteMatches } from '../utils/searchLines';
 
 interface GridViewProps {
   notes: Note[];
@@ -78,14 +78,14 @@ const NoteCard: React.FC<{
             {matchingLines.length > 0 ? (
               <div className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                 {matchingLines.slice(0, thumbnail ? (titleTwoLines ? 1 : 2) : 3).map((line) => {
-                  const parts = searchQuery ? splitMatch(line.text, searchQuery) : null;
+                  const segments = searchQuery ? highlightSegments(line.text, searchQuery) : null;
                   return (
                     <div
                       key={line.lineIndex}
                       className="truncate hover:text-indigo-600 dark:hover:text-indigo-400"
                       onClick={(e) => { e.stopPropagation(); onSelectLine?.(line.lineIndex); }}
                     >
-                      {parts ? <>{parts[0]}<mark className="bg-yellow-200 dark:bg-yellow-500/40 text-inherit rounded-sm px-px">{parts[1]}</mark>{parts[2]}</> : line.text}
+                      {segments ? segments.map((seg, i) => seg.hit ? <mark key={i} className="bg-yellow-200 dark:bg-yellow-500/40 text-inherit rounded-sm px-px">{seg.text}</mark> : <span key={i}>{seg.text}</span>) : line.text}
                     </div>
                   );
                 })}
@@ -138,14 +138,14 @@ const SearchResultRow: React.FC<{
         {note.title || 'Untitled'}
       </h3>
       {shown.map((line) => {
-        const parts = splitMatch(line.text, query);
+        const segments = highlightSegments(line.text, query);
         return (
           <div
             key={line.lineIndex}
             className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed break-words hover:text-indigo-600 dark:hover:text-indigo-400"
             onClick={(e) => { e.stopPropagation(); onSelectLine(line.lineIndex); }}
           >
-            {parts ? <>{parts[0]}<mark className="bg-yellow-200 dark:bg-yellow-500/40 text-inherit rounded-sm px-px">{parts[1]}</mark>{parts[2]}</> : line.text}
+            {segments ? segments.map((seg, i) => seg.hit ? <mark key={i} className="bg-yellow-200 dark:bg-yellow-500/40 text-inherit rounded-sm px-px">{seg.text}</mark> : <span key={i}>{seg.text}</span>) : line.text}
           </div>
         );
       })}
@@ -255,11 +255,7 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
 
     // Filter by Search
     if (committedSearch) {
-        const lowerQuery = committedSearch.toLowerCase();
-        activeNotes = activeNotes.filter(n => 
-            (n.title || '').toLowerCase().includes(lowerQuery) || 
-            (n.content || '').toLowerCase().includes(lowerQuery)
-        );
+        activeNotes = activeNotes.filter(n => noteMatches(n.title || '', n.content || '', committedSearch));
     }
 
     // Sort

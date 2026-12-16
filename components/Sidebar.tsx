@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { Note, Folder, SortField, SortDirection } from '../types';
 import { Bookmark, Plus, Search, Trash2, Folder as FolderIcon, FolderOpen, ChevronRight, ChevronDown, Settings, Edit2, RotateCcw, AlertTriangle, X, LayoutGrid, Calendar } from 'lucide-react';
-import { findMatchingLines, splitMatch, MatchingLine } from '../utils/searchLines';
+import { findMatchingLines, highlightSegments, noteMatches, MatchingLine } from '../utils/searchLines';
 
 // HTML5 drag-and-drop is desktop-only; on touch it fights long-press.
 const canDrag = () =>
@@ -182,7 +182,7 @@ const NoteItem: React.FC<NoteItemProps> = ({
         {searchLines && searchLines.length > 0 && (
             <div className="pl-[10px] w-full">
                 {(showAllLines ? searchLines : searchLines.slice(0, 3)).map((line) => {
-                    const parts = searchQuery ? splitMatch(line.text, searchQuery) : null;
+                    const segments = searchQuery ? highlightSegments(line.text, searchQuery) : null;
                     return (
                         <div
                             key={line.lineIndex}
@@ -192,7 +192,7 @@ const NoteItem: React.FC<NoteItemProps> = ({
                                 onSelect(note.id, searchQuery, line.lineIndex);
                             }}
                         >
-                            {parts ? <>{parts[0]}<mark className="bg-yellow-200 dark:bg-yellow-500/40 text-inherit rounded-sm px-px">{parts[1]}</mark>{parts[2]}</> : line.text}
+                            {segments ? segments.map((seg, i) => seg.hit ? <mark key={i} className="bg-yellow-200 dark:bg-yellow-500/40 text-inherit rounded-sm px-px">{seg.text}</mark> : <span key={i}>{seg.text}</span>) : line.text}
                         </div>
                     );
                 })}
@@ -738,10 +738,7 @@ const Sidebar: React.FC<SidebarProps> = ({
 
       // 2. Standard Search
       if (!cleanSearch) return true;
-      return (
-        n.title.toLowerCase().includes(cleanSearch.toLowerCase()) ||
-        n.content.toLowerCase().includes(cleanSearch.toLowerCase())
-      );
+      return noteMatches(n.title, n.content, cleanSearch);
   });
 
   const bookmarkedNotes = filteredNotes
