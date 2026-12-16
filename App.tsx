@@ -7,6 +7,7 @@ import CommandPalette, { CommandItem } from './components/CommandPalette';
 import { Note, Folder, SortField, SortDirection, Theme } from './types';
 import { INITIAL_NOTES, INITIAL_FOLDERS } from './constants';
 import { Columns, Minimize2, Menu, ChevronLeft, ChevronRight, X, Moon, Sun, Leaf, Monitor, Type, PanelLeft, Calendar, Plus, Keyboard, CheckSquare, RefreshCw, LogOut, FileText, Clock, ArrowDownAz, ArrowUp, ArrowDown, Check, AlertCircle, Shuffle, Eye, Bookmark, Terminal, Download, Trash, FileJson, LayoutTemplate, Command, LayoutGrid, Globe, } from 'lucide-react';
+import { parseDailyTitle } from './utils/dailyNote';
 import { getDropboxAuthUrl, parseAuthTokenFromUrl, syncDropboxData, getNotePath, getFolderPath, RenameOperation, exchangeCodeForToken } from './utils/dropboxService';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
@@ -75,11 +76,11 @@ const formatDate = (date: Date, format: string) => {
 };
 
 // Process template with date offsets (e.g. {{date+1d:YYYY-MM-DD}})
-const processTemplate = (template: string, title: string) => {
+const processTemplate = (template: string, title: string, baseDate: Date = new Date()) => {
     let result = template.replace(/\{\{title\}\}/g, title);
 
     // Handle {{date}}, {{time}} shortcuts
-    result = result.replace(/\{\{date\}\}/gi, formatDate(new Date(), 'YYYY-MM-DD'));
+    result = result.replace(/\{\{date\}\}/gi, formatDate(baseDate, 'YYYY-MM-DD'));
     result = result.replace(/\{\{time\}\}/gi, formatDate(new Date(), 'HH:mm'));
 
     // Handle complex date patterns: {{date+1d:YYYY-MM-DD}} or {{date:YYYY-MM-DD}}
@@ -87,7 +88,7 @@ const processTemplate = (template: string, title: string) => {
     // 1. optional offset (+1d, -2m, etc.)
     // 2. optional format string starting with :
     result = result.replace(/\{\{date([+-]\d+[dmy])?(?::(.*?))?\}\}/gi, (_, offset, format) => {
-        const d = new Date();
+        const d = new Date(baseDate);
         
         // Apply Offset
         if (offset) {
@@ -994,6 +995,18 @@ export default function App() {
       openNote(VIEW_GRID);
   };
 
+  // A new empty note whose title is a daily-note date gets the daily
+  // template (date placeholders relative to the title) and folder.
+  const dailyDefaultsFor = (title: string, content: string) => {
+    if (content.trim() !== '') return null;
+    const baseDate = parseDailyTitle(title, dailyNoteFormat);
+    if (!baseDate) return null;
+    const folderId = dailyNoteFolderId && folders.find(f => f.id === dailyNoteFolderId)
+      ? dailyNoteFolderId
+      : null;
+    return { folderId, content: processTemplate(dailyNoteTemplate, title, baseDate) };
+  };
+
   const handleCreateNote = async () => {
     lastEditTimeRef.current = Date.now();
     let initialContent = '';
@@ -1027,11 +1040,12 @@ export default function App() {
 
   const handleCreateSpecificNote = async (title: string, content: string) => {
     lastEditTimeRef.current = Date.now();
+    const daily = dailyDefaultsFor(title, content);
     const newNote: Note = {
         id: generateId(),
-        folderId: null,
+        folderId: daily ? daily.folderId : null,
         title: title,
-        content: content,
+        content: daily ? daily.content : content,
         isBookmarked: false,
         updatedAt: Date.now(),
         createdAt: Date.now(),
@@ -1294,6 +1308,16 @@ export default function App() {
     lastEditTimeRef.current = Date.now();
     const oldNote = notes.find(n => n.id === id);
     if (!oldNote) return;
+
+    // Renaming an empty note to a daily-note date applies the daily
+    // template and moves it to the daily folder.
+    if (updates.title && updates.title !== oldNote.title && oldNote.content.trim() === ''
+        && (updates.content === undefined || updates.content.trim() === '')) {
+        const daily = dailyDefaultsFor(updates.title, '');
+        if (daily) {
+            updates = { ...updates, content: daily.content, folderId: daily.folderId };
+        }
+    }
     
     // Handle Rename/Move
     if (
@@ -1382,11 +1406,12 @@ export default function App() {
           openNote(target.id);
       } else {
           lastEditTimeRef.current = Date.now();
+          const daily = dailyDefaultsFor(title, '');
           const newNote: Note = {
               id: generateId(),
-              folderId: null,
+              folderId: daily ? daily.folderId : null,
               title: title,
-              content: '',
+              content: daily ? daily.content : '',
               isBookmarked: false,
               updatedAt: Date.now(),
               createdAt: Date.now()

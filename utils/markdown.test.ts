@@ -30,7 +30,7 @@ describe('parseInline', () => {
     const titles = new Set(['Exists']);
     expect(parseInline('[[Exists]]', titles)).toContain('text-indigo-600');
     expect(parseInline('[[Exists]]', titles)).toContain('data-link="Exists"');
-    expect(parseInline('[[Missing]]', titles)).toContain('text-red-500');
+    expect(parseInline('[[Missing]]', titles)).toContain('text-red-600');
   });
 
   it('renders bold, inline code, links, images and bare URLs', () => {

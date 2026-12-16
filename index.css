@@ -161,21 +161,28 @@ body {
 .cm-editor .cm-heading-6 { font-size: 1.1em; }
 .cm-editor .cm-wiki-link {
   color: #4f46e5; /* indigo-600 */
+  font-weight: 600;
   text-decoration: underline;
   text-decoration-color: #6366f1;
+  text-underline-offset: 3px;
   cursor: pointer;
 }
 .dark .cm-editor .cm-wiki-link {
   color: #818cf8; /* indigo-400 */
 }
 .cm-editor .cm-wiki-ghost {
-  color: #ef4444; /* red-500 */
-  text-decoration-color: #ef4444;
-  opacity: 0.75;
+  color: #dc2626; /* red-600 */
+  font-weight: 400;
+  text-decoration: underline dotted;
+  text-decoration-color: #dc2626;
+  text-underline-offset: 3px;
+  background: rgba(239, 68, 68, 0.1);
+  border-radius: 3px;
 }
 .dark .cm-editor .cm-wiki-ghost {
   color: #f87171; /* red-400 */
   text-decoration-color: #f87171;
+  background: rgba(248, 113, 113, 0.12);
 }
 .cm-editor .cm-md-link {
   color: #2563eb; /* blue-600 */
@@ -597,10 +604,12 @@ body {
   background: var(--rz-accent-soft);
   border-bottom-style: solid;
 }
-.theme-rhizoroji .reading-view .wiki-link.text-red-500,
+.theme-rhizoroji .reading-view .wiki-link.text-red-600,
 .theme-rhizoroji .reading-view .wiki-link.dark\:text-red-400 {
-  color: #b3543f;
-  border-bottom-color: #d08a76;
+  color: #c0392b;
+  border-bottom: 1px dotted #c0392b;
+  background: rgba(192, 57, 43, 0.08);
+  border-radius: 3px;
 }
 .theme-rhizoroji .reading-view li {
   list-style: none;
@@ -797,4 +806,10 @@ input[type='search']::-webkit-search-cancel-button {
 }
 .theme-rhizoroji .cm-editor .cm-foldGutter .cm-gutterElement:hover .cm-fold-marker {
   color: var(--rz-accent);
+}
+
+.theme-rhizoroji .cm-editor .cm-wiki-ghost {
+  color: #c0392b;
+  border-bottom: 1px dotted #c0392b;
+  background: rgba(192, 57, 43, 0.08);
 }
