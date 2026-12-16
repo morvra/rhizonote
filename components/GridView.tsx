@@ -119,6 +119,48 @@ const NoteCard: React.FC<{
   );
 };
 
+
+const SearchResultRow: React.FC<{
+  note: Note;
+  query: string;
+  onSelect: () => void;
+  onSelectLine: (lineIndex: number) => void;
+}> = ({ note, query, onSelect, onSelectLine }) => {
+  const matchingLines = findMatchingLines(note.content, query);
+  const [showAll, setShowAll] = useState(false);
+  const shown = showAll ? matchingLines : matchingLines.slice(0, 5);
+  return (
+    <div
+      onClick={onSelect}
+      className="note-grid-card bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl px-4 py-3 cursor-pointer hover:border-indigo-300 dark:hover:border-indigo-700 transition-colors"
+    >
+      <h3 className="font-bold text-slate-800 dark:text-slate-200 text-sm mb-1 break-words">
+        {note.title || 'Untitled'}
+      </h3>
+      {shown.map((line) => {
+        const parts = splitMatch(line.text, query);
+        return (
+          <div
+            key={line.lineIndex}
+            className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed break-words hover:text-indigo-600 dark:hover:text-indigo-400"
+            onClick={(e) => { e.stopPropagation(); onSelectLine(line.lineIndex); }}
+          >
+            {parts ? <>{parts[0]}<mark className="bg-yellow-200 dark:bg-yellow-500/40 text-inherit rounded-sm px-px">{parts[1]}</mark>{parts[2]}</> : line.text}
+          </div>
+        );
+      })}
+      {matchingLines.length > 5 && (
+        <button
+          className="text-xs text-slate-400 dark:text-slate-500 hover:text-indigo-600 dark:hover:text-indigo-400 mt-0.5"
+          onClick={(e) => { e.stopPropagation(); setShowAll(!showAll); }}
+        >
+          {showAll ? '折りたたむ' : `他${matchingLines.length - 5}件`}
+        </button>
+      )}
+    </div>
+  );
+};
+
 const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFeature = false, paneIndex = 0, scrollResetSeq = 0 }) => {
   // Search / sort / published filter persist across note navigation and
   // reloads (localStorage), restored on mount.
@@ -359,14 +401,42 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
                     <h3 className="flex items-center gap-1.5 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-3">
                         <Bookmark size={13} /> Bookmarks
                     </h3>
-                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-                        {pinnedNotes.map(renderCard)}
-                    </div>
+                    {committedSearch ? (
+                        <div className="flex flex-col gap-2 max-w-3xl">
+                            {pinnedNotes.map((note) => (
+                                <SearchResultRow
+                                    key={note.id}
+                                    note={note}
+                                    query={committedSearch}
+                                    onSelect={() => onSelectNote(note.id, committedSearch)}
+                                    onSelectLine={(lineIndex) => onSelectNote(note.id, committedSearch, lineIndex)}
+                                />
+                            ))}
+                        </div>
+                    ) : (
+                        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                            {pinnedNotes.map(renderCard)}
+                        </div>
+                    )}
                 </div>
             )}
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 max-w-7xl mx-auto">
-                {restNotes.map(renderCard)}
-            </div>
+            {committedSearch ? (
+                <div className="flex flex-col gap-2 max-w-3xl mx-auto">
+                    {restNotes.map((note) => (
+                        <SearchResultRow
+                            key={note.id}
+                            note={note}
+                            query={committedSearch}
+                            onSelect={() => onSelectNote(note.id, committedSearch)}
+                            onSelectLine={(lineIndex) => onSelectNote(note.id, committedSearch, lineIndex)}
+                        />
+                    ))}
+                </div>
+            ) : (
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 max-w-7xl mx-auto">
+                    {restNotes.map(renderCard)}
+                </div>
+            )}
             {filteredNotes.length === 0 && (
                 <div className="text-center text-slate-500 dark:text-slate-400 mt-20">
                     No notes found matching "{search}"

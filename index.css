@@ -781,3 +781,8 @@ body {
   background: var(--rz-bg-3);
   color: var(--rz-text);
 }
+
+/* Search inputs have their own clear button; hide the native one. */
+input[type='search']::-webkit-search-cancel-button {
+  display: none;
+}
