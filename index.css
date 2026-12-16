@@ -74,7 +74,7 @@ body {
   line-height: 1.6;
 }
 .cm-editor .cm-content {
-  padding: 16px 24px 48px;
+  padding: 16px 24px 48px 6px;
   min-height: 200px;
   caret-color: #4f46e5; /* indigo-600 */
 }
@@ -83,6 +83,31 @@ body {
 }
 .cm-editor .cm-line {
   padding: 0;
+}
+/* Fold gutter: quiet chevrons, no background or divider. */
+.cm-editor .cm-gutters {
+  background: transparent;
+  border: none;
+  color: inherit;
+}
+.cm-editor .cm-foldGutter .cm-gutterElement {
+  padding: 0 2px 0 6px;
+  cursor: pointer;
+}
+.cm-editor .cm-fold-marker {
+  font-size: 11px;
+  line-height: 1.6;
+  opacity: 0.35;
+}
+.cm-editor .cm-foldGutter .cm-gutterElement:hover .cm-fold-marker {
+  opacity: 0.9;
+}
+.cm-editor .cm-fold-placeholder {
+  background: rgba(99, 102, 241, 0.15);
+  border-radius: 4px;
+  padding: 0 6px;
+  margin: 0 2px;
+  cursor: pointer;
 }
 .cm-editor .cm-placeholder {
   color: #94a3b8; /* slate-400 */

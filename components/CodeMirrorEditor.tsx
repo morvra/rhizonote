@@ -28,7 +28,17 @@ import {
   moveLineDown,
   moveLineUp,
 } from '@codemirror/commands';
-import { indentUnit } from '@codemirror/language';
+import {
+  codeFolding,
+  foldEffect,
+  foldedRanges,
+  foldGutter,
+  foldKeymap,
+  foldService,
+  indentUnit,
+  unfoldEffect,
+} from '@codemirror/language';
+import { blockRange, containingBlock, swapBlock } from '../utils/blocks';
 import {
   closeSearchPanel,
   findNext,
@@ -48,6 +58,82 @@ import {
   saveEditorSessionState,
   unregisterEditorMount,
 } from '../utils/editorSession';
+
+
+// --- Folding + block movement ---
+// Fold ranges come from utils/blocks (heading sections and list items
+// with children). Folded state is kept per note in localStorage as
+// anchor line texts (with occurrence index for duplicates), so it
+// survives reloads; anchors that no longer match are ignored.
+let foldLinesCache: { doc: unknown; lines: string[] } | null = null;
+const docLines = (state: EditorState): string[] => {
+  if (foldLinesCache?.doc !== state.doc) {
+    foldLinesCache = { doc: state.doc, lines: state.doc.toString().split('\n') };
+  }
+  return foldLinesCache.lines;
+};
+
+const foldRangeForLine = (state: EditorState, lineIndex: number) => {
+  const r = blockRange(docLines(state), lineIndex);
+  if (r.end <= r.start + 1) return null;
+  return {
+    from: state.doc.line(r.start + 1).to,
+    to: state.doc.line(r.end).to,
+  };
+};
+
+interface FoldAnchor { text: string; occurrence: number }
+const FOLDS_KEY = 'rhizonote_folds';
+const loadFoldAnchors = (noteId: string): FoldAnchor[] => {
+  try {
+    const all = JSON.parse(localStorage.getItem(FOLDS_KEY) || '{}');
+    return Array.isArray(all[noteId]) ? all[noteId] : [];
+  } catch { return []; }
+};
+const saveFoldAnchors = (noteId: string, anchors: FoldAnchor[]) => {
+  try {
+    const all = JSON.parse(localStorage.getItem(FOLDS_KEY) || '{}');
+    if (anchors.length) all[noteId] = anchors; else delete all[noteId];
+    localStorage.setItem(FOLDS_KEY, JSON.stringify(all));
+  } catch { /* storage unavailable */ }
+};
+const currentFoldAnchors = (state: EditorState): FoldAnchor[] => {
+  const lines = docLines(state);
+  const anchors: FoldAnchor[] = [];
+  foldedRanges(state).between(0, state.doc.length, (from) => {
+    const lineIndex = state.doc.lineAt(from).number - 1;
+    const text = lines[lineIndex];
+    const occurrence = lines.slice(0, lineIndex).filter((l) => l === text).length;
+    anchors.push({ text, occurrence });
+  });
+  return anchors;
+};
+
+/** Alt+Up/Down: swap the current block with its sibling block. */
+const moveBlock = (direction: -1 | 1) => (view: EditorView): boolean => {
+  const { state } = view;
+  const lines = docLines(state);
+  const head = state.selection.main.head;
+  const lineIndex = state.doc.lineAt(head).number - 1;
+  const block = containingBlock(lines, lineIndex);
+  const result = swapBlock(lines, lineIndex, direction);
+  if (!result) return true;
+  const firstLine = Math.min(block.start, result.movedStart);
+  const lastLine = Math.max(block.end, result.movedStart + (block.end - block.start));
+  const from = state.doc.line(firstLine + 1).from;
+  const to = lastLine < lines.length ? state.doc.line(lastLine + 1).from : state.doc.length;
+  const insert = result.lines.slice(firstLine, lastLine).join('\n') + (lastLine < lines.length ? '\n' : '');
+  const blockFrom = state.doc.line(block.start + 1).from;
+  const movedFrom = result.lines.slice(0, result.movedStart).join('\n').length + (result.movedStart ? 1 : 0);
+  const newHead = movedFrom + (head - blockFrom);
+  view.dispatch({
+    changes: { from, to, insert },
+    selection: { anchor: newHead },
+    scrollIntoView: true,
+    userEvent: 'move',
+  });
+  return true;
+};
 
 export interface SelectionMenuInfo {
   text: string;
@@ -759,6 +845,26 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
           highlightActiveLine(),
           EditorView.lineWrapping,
           indentUnit.of('  '),
+          codeFolding({
+            placeholderDOM: () => {
+              const span = document.createElement('span');
+              span.className = 'cm-fold-placeholder';
+              span.textContent = '…';
+              span.title = '展開';
+              return span;
+            },
+          }),
+          foldService.of((state, lineStart) =>
+            foldRangeForLine(state, state.doc.lineAt(lineStart).number - 1),
+          ),
+          foldGutter({
+            markerDOM: (open) => {
+              const span = document.createElement('span');
+              span.className = 'cm-fold-marker';
+              span.textContent = open ? '▾' : '▸';
+              return span;
+            },
+          }),
           placeholder('Start typing...'),
           flashLineField,
           editingActiveField,
@@ -805,11 +911,14 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
             { key: 'Mod-Shift-e', run: extractSelection },
             { key: 'Mod-Shift-c', run: toggleTaskLine },
             { key: 'Mod-ArrowUp', run: moveLineUp },
+            { key: 'Alt-ArrowUp', run: moveBlock(-1) },
+            { key: 'Alt-ArrowDown', run: moveBlock(1) },
             { key: 'Mod-ArrowDown', run: moveLineDown },
             { key: 'Tab', run: indentMore, shift: indentLess },
             { key: 'Enter', run: enterListContinuation },
             { key: 'ArrowUp', run: moveVertical(false, false), shift: moveVertical(false, true) },
             { key: 'ArrowDown', run: moveVertical(true, false), shift: moveVertical(true, true) },
+            ...foldKeymap,
             ...defaultKeymap,
             ...historyKeymap,
           ]),
@@ -859,6 +968,28 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
               const value = update.state.doc.toString();
               lastEmittedRef.current = value;
               propsRef.current.onChange(value, update.state.selection.main.head);
+            }
+            const foldChanged = update.transactions.some((tr) =>
+              tr.effects.some((e) => e.is(foldEffect) || e.is(unfoldEffect)),
+            );
+            if (foldChanged && sessionNoteId) {
+              saveFoldAnchors(sessionNoteId, currentFoldAnchors(update.state));
+            }
+            if (update.selectionSet) {
+              // Landing inside a folded range (search, task jump) opens it.
+              const head = update.state.selection.main.head;
+              let inside: { from: number; to: number } | null = null;
+              foldedRanges(update.state).between(0, update.state.doc.length, (from, to) => {
+                if (head > from && head <= to) inside = { from, to };
+              });
+              if (inside) {
+                const range = inside;
+                queueMicrotask(() => {
+                  if (viewRef.current === update.view) {
+                    update.view.dispatch({ effects: unfoldEffect.of(range) });
+                  }
+                });
+              }
             }
             if (update.docChanged || update.selectionSet) {
               const { anchor, head } = update.state.selection.main;
@@ -928,6 +1059,25 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
 
       const view = new EditorView({ state, parent: rootRef.current });
       viewRef.current = view;
+
+      if (sessionNoteId && !duplicateMount) {
+        const anchors = loadFoldAnchors(sessionNoteId);
+        if (anchors.length) {
+          const lines = docLines(view.state);
+          const effects = [];
+          for (const anchor of anchors) {
+            let seen = -1;
+            for (let i = 0; i < lines.length; i++) {
+              if (lines[i] === anchor.text && ++seen === anchor.occurrence) {
+                const range = foldRangeForLine(view.state, i);
+                if (range) effects.push(foldEffect.of(range));
+                break;
+              }
+            }
+          }
+          if (effects.length) view.dispatch({ effects });
+        }
+      }
 
       if (initialSelection || restoredSelection || propsRef.current.autoFocus) {
         requestAnimationFrame(() => {
