@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cycleListMarker, headingLevel, toggleTaskCheckbox, imageOnlyLine, isCodeFence, tokenizeLine } from './editorTokens';
+import { cycleListMarker, headingLevel, toggleTaskCheckbox, cycleLinesMarker, mergeLines, imageOnlyLine, isCodeFence, tokenizeLine } from './editorTokens';
 
 describe('tokenizeLine', () => {
   it('finds wiki links, images, links and bare URLs', () => {
@@ -74,5 +74,19 @@ describe('toggleTaskCheckbox', () => {
     expect(toggleTaskCheckbox('  - [x] buy')).toEqual({ line: '  - [ ] buy', completed: false });
     expect(toggleTaskCheckbox('- buy')).toBeNull();
     expect(toggleTaskCheckbox('buy')).toBeNull();
+  });
+});
+
+describe('cycleLinesMarker / mergeLines', () => {
+  it('unifies all lines to the state after the first', () => {
+    expect(cycleLinesMarker(['- a', 'b', '', '- [x] c']))
+      .toEqual(['- [ ] a', '- [ ] b', '', '- [ ] c']);
+    expect(cycleLinesMarker(['- [x] a', '- b'])).toEqual(['a', 'b']);
+    expect(cycleLinesMarker(['  a', '  - b'])).toEqual(['  - a', '  - b']);
+  });
+  it('merges into one paragraph with no separator', () => {
+    expect(mergeLines(['- 最初', '  - 続き', '', '  - [ ] 末尾']))
+      .toBe('- 最初続き末尾');
+    expect(mergeLines(['hello', 'world'])).toBe('helloworld');
   });
 });

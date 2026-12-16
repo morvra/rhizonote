@@ -133,3 +133,50 @@ export function toggleTaskCheckbox(
     completed: !done,
   };
 }
+
+type MarkerState = 'none' | 'list' | 'checkbox' | 'done';
+
+function markerState(line: string): MarkerState {
+  if (/^\s*-\s\[(x|X)\]\s/.test(line)) return 'done';
+  if (/^\s*-\s\[( |)\]\s/.test(line)) return 'checkbox';
+  if (/^\s*-\s/.test(line)) return 'list';
+  return 'none';
+}
+
+function setMarkerState(line: string, state: MarkerState): string {
+  const m = line.match(/^(\s*)(?:-\s(?:\[(?: |x|X)?\]\s)?)?(.*)$/)!;
+  const [, indent, content] = m;
+  switch (state) {
+    case 'list': return `${indent}- ${content}`;
+    case 'checkbox': return `${indent}- [ ] ${content}`;
+    case 'done': return `${indent}- [x] ${content}`;
+    default: return `${indent}${content}`;
+  }
+}
+
+/**
+ * Cycle every line to the state after the first non-blank line's
+ * state (none -> list -> checkbox -> done -> none). Blank lines are
+ * left untouched.
+ */
+export function cycleLinesMarker(lines: string[]): string[] {
+  const first = lines.find((l) => l.trim() !== '');
+  if (first === undefined) return lines;
+  const order: MarkerState[] = ['none', 'list', 'checkbox', 'done'];
+  const next = order[(order.indexOf(markerState(first)) + 1) % order.length];
+  return lines.map((l) => (l.trim() === '' ? l : setMarkerState(l, next)));
+}
+
+/**
+ * Merge lines into one paragraph: the first line stays as-is, the
+ * rest lose their indent and list/task markers, blank lines drop
+ * out, and everything joins with no separator.
+ */
+export function mergeLines(lines: string[]): string {
+  if (!lines.length) return '';
+  const rest = lines
+    .slice(1)
+    .filter((l) => l.trim() !== '')
+    .map((l) => l.replace(/^\s*(?:[-*+]\s(?:\[(?: |x|X)?\]\s)?|\d+[.)]\s)?/, ''));
+  return lines[0] + rest.join('');
+}

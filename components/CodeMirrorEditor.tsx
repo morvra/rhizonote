@@ -52,7 +52,7 @@ import {
 } from '@codemirror/search';
 import { Note } from '../types';
 import WikiLinkPopup from './WikiLinkPopup';
-import { cycleListMarker, headingLevel, toggleTaskCheckbox, imageOnlyLine, isCodeFence, tokenizeLine } from '../utils/editorTokens';
+import { cycleListMarker, headingLevel, toggleTaskCheckbox, cycleLinesMarker, mergeLines, imageOnlyLine, isCodeFence, tokenizeLine } from '../utils/editorTokens';
 import {
   getEditorSession,
   registerEditorMount,
@@ -797,8 +797,30 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
         return true;
       };
 
+      const selectedLineRange = (view: EditorView) => {
+        const { from, to } = view.state.selection.main;
+        const startLine = view.state.doc.lineAt(from);
+        let endLine = view.state.doc.lineAt(to);
+        if (to > from && to === endLine.from) {
+          endLine = view.state.doc.line(endLine.number - 1);
+        }
+        return { startLine, endLine };
+      };
+
       const toggleTaskLine = (view: EditorView): boolean => {
         const { state } = view;
+        const { startLine, endLine } = selectedLineRange(view);
+        if (endLine.number > startLine.number) {
+          const lines = state.doc
+            .sliceString(startLine.from, endLine.to)
+            .split('\n');
+          const insert = cycleLinesMarker(lines).join('\n');
+          view.dispatch({
+            changes: { from: startLine.from, to: endLine.to, insert },
+            selection: { anchor: startLine.from, head: startLine.from + insert.length },
+          });
+          return true;
+        }
         const cursor = state.selection.main.head;
         const line = state.doc.lineAt(cursor);
         const { line: newLine, cursorShift } = cycleListMarker(line.text);
@@ -838,6 +860,22 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
         view.dispatch({
           changes: { from: line.from, to: line.to, insert },
           selection: { anchor: line.from + insert.length + (hasNext ? 1 : 0) },
+          scrollIntoView: true,
+        });
+        return true;
+      };
+
+      const mergeSelectedLines = (view: EditorView): boolean => {
+        const { state } = view;
+        const { startLine, endLine } = selectedLineRange(view);
+        if (endLine.number <= startLine.number) return false;
+        const lines = state.doc
+          .sliceString(startLine.from, endLine.to)
+          .split('\n');
+        const insert = mergeLines(lines);
+        view.dispatch({
+          changes: { from: startLine.from, to: endLine.to, insert },
+          selection: { anchor: startLine.from, head: startLine.from + insert.length },
           scrollIntoView: true,
         });
         return true;
@@ -961,6 +999,7 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
             { key: 'Ctrl-ArrowLeft', run: foldParent },
             { key: 'Ctrl-.', run: toggleFold },
             { key: 'Ctrl-Enter', run: completeTaskLine },
+            { key: 'Ctrl-m', run: mergeSelectedLines },
             { key: 'Mod-ArrowDown', run: moveLineDown },
             { key: 'Tab', run: indentMore, shift: indentLess },
             { key: 'Enter', run: enterListContinuation },
