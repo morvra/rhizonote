@@ -72,3 +72,19 @@ describe('swapBlock', () => {
     expect(swapBlock(lines, 3, -1)).toBeNull();
   });
 });
+
+import { moveBlockOneLine, parentBlock } from './blocks';
+describe('moveBlockOneLine / parentBlock', () => {
+  it('moves block past one line when no sibling', () => {
+    const lines = ['- a', '  - x', 'plain'];
+    const r = moveBlockOneLine(lines, 0, 1)!;
+    expect(r.lines).toEqual(['plain', '- a', '  - x']);
+    expect(moveBlockOneLine(lines, 0, -1)).toBeNull();
+  });
+  it('finds parent list item and heading', () => {
+    expect(parentBlock(doc, 4)).toEqual({ start: 3, end: 6 });
+    expect(parentBlock(doc, 6)).toEqual({ start: 2, end: 8 });
+    expect(parentBlock(doc, 2)).toEqual({ start: 0, end: 11 });
+    expect(parentBlock(doc, 0)).toBeNull();
+  });
+});

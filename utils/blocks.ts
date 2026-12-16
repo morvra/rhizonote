@@ -160,3 +160,59 @@ export function swapBlock(
       : block.start + (sibling.end - sibling.start) + between.length;
   return { lines: out, movedStart };
 }
+
+/** Move a block past a single adjacent line (fallback when no sibling). */
+export function moveBlockOneLine(
+  lines: string[],
+  index: number,
+  direction: -1 | 1,
+): SwapResult | null {
+  const block = containingBlock(lines, index);
+  if (direction === -1) {
+    if (block.start === 0) return null;
+    const out = [
+      ...lines.slice(0, block.start - 1),
+      ...lines.slice(block.start, block.end),
+      lines[block.start - 1],
+      ...lines.slice(block.end),
+    ];
+    return { lines: out, movedStart: block.start - 1 };
+  }
+  if (block.end >= lines.length) return null;
+  const out = [
+    ...lines.slice(0, block.start),
+    lines[block.end],
+    ...lines.slice(block.start, block.end),
+    ...lines.slice(block.end + 1),
+  ];
+  return { lines: out, movedStart: block.start + 1 };
+}
+
+/** Nearest ancestor block (parent list item or heading section). */
+export function parentBlock(lines: string[], index: number): BlockRange | null {
+  const line = lines[index] ?? '';
+  const level = headingLevel(line);
+  const indent = listIndent(line);
+  for (let i = index - 1; i >= 0; i--) {
+    const l = lines[i];
+    if (l.trim() === '') continue;
+    const ll = headingLevel(l);
+    if (ll > 0) {
+      if (level === 0 || ll < level) {
+        const r = blockRange(lines, i);
+        if (index < r.end) return r;
+      }
+      if (level > 0 && ll <= level) return null;
+      continue;
+    }
+    const li = listIndent(l);
+    if (li !== null) {
+      const myIndent = indent !== null ? indent : line.match(/^\s*/)![0].length;
+      if (li < myIndent) {
+        const r = blockRange(lines, i);
+        if (index < r.end) return r;
+      }
+    }
+  }
+  return null;
+}

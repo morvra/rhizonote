@@ -74,7 +74,7 @@ body {
   line-height: 1.6;
 }
 .cm-editor .cm-content {
-  padding: 16px 24px 48px 6px;
+  padding: 16px 24px 48px 2px;
   min-height: 200px;
   caret-color: #4f46e5; /* indigo-600 */
 }
@@ -91,11 +91,13 @@ body {
   color: inherit;
 }
 .cm-editor .cm-foldGutter .cm-gutterElement {
-  padding: 0 2px 0 6px;
+  padding: 0 4px 0 8px;
+  min-width: 24px;
+  text-align: center;
   cursor: pointer;
 }
 .cm-editor .cm-fold-marker {
-  font-size: 11px;
+  font-size: 15px;
   line-height: 1.6;
   opacity: 0.35;
 }

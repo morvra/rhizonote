@@ -36,9 +36,10 @@ import {
   foldKeymap,
   foldService,
   indentUnit,
+  toggleFold,
   unfoldEffect,
 } from '@codemirror/language';
-import { blockRange, containingBlock, swapBlock } from '../utils/blocks';
+import { blockRange, containingBlock, moveBlockOneLine, parentBlock, swapBlock } from '../utils/blocks';
 import {
   closeSearchPanel,
   findNext,
@@ -116,7 +117,7 @@ const moveBlock = (direction: -1 | 1) => (view: EditorView): boolean => {
   const head = state.selection.main.head;
   const lineIndex = state.doc.lineAt(head).number - 1;
   const block = containingBlock(lines, lineIndex);
-  const result = swapBlock(lines, lineIndex, direction);
+  const result = swapBlock(lines, lineIndex, direction) ?? moveBlockOneLine(lines, lineIndex, direction);
   if (!result) return true;
   const firstLine = Math.min(block.start, result.movedStart);
   const lastLine = Math.max(block.end, result.movedStart + (block.end - block.start));
@@ -131,6 +132,24 @@ const moveBlock = (direction: -1 | 1) => (view: EditorView): boolean => {
     selection: { anchor: newHead },
     scrollIntoView: true,
     userEvent: 'move',
+  });
+  return true;
+};
+
+/** Ctrl+Left: fold the parent block and move the cursor to its start. */
+const foldParent = (view: EditorView): boolean => {
+  const { state } = view;
+  const lines = docLines(state);
+  const lineIndex = state.doc.lineAt(state.selection.main.head).number - 1;
+  const parent = parentBlock(lines, lineIndex);
+  if (!parent) return false;
+  const range = foldRangeForLine(state, parent.start);
+  const cursor = state.doc.line(parent.start + 1).from;
+  view.dispatch({
+    ...(range ? { effects: foldEffect.of(range) } : {}),
+    selection: { anchor: cursor },
+    scrollIntoView: true,
+    userEvent: 'select',
   });
   return true;
 };
@@ -913,6 +932,8 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
             { key: 'Mod-ArrowUp', run: moveLineUp },
             { key: 'Alt-ArrowUp', run: moveBlock(-1) },
             { key: 'Alt-ArrowDown', run: moveBlock(1) },
+            { key: 'Ctrl-ArrowLeft', run: foldParent },
+            { key: 'Ctrl-.', run: toggleFold },
             { key: 'Mod-ArrowDown', run: moveLineDown },
             { key: 'Tab', run: indentMore, shift: indentLess },
             { key: 'Enter', run: enterListContinuation },
@@ -923,8 +944,19 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
             ...historyKeymap,
           ]),
           EditorView.domEventHandlers({
-            mousedown: (event) => {
+            mousedown: (event, view) => {
               const target = event.target as HTMLElement;
+              const foldPlaceholder = target.closest('.cm-fold-placeholder');
+              if (foldPlaceholder) {
+                event.preventDefault();
+                const pos = view.posAtDOM(foldPlaceholder as HTMLElement);
+                let range: { from: number; to: number } | null = null;
+                foldedRanges(view.state).between(0, view.state.doc.length, (from, to) => {
+                  if (Math.abs(from - pos) <= 1 || (pos > from && pos <= to)) range = { from, to };
+                });
+                if (range) view.dispatch({ effects: unfoldEffect.of(range) });
+                return true;
+              }
               const wiki = target.closest('[data-link-title]');
               if (wiki) {
                 event.preventDefault();
