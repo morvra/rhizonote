@@ -161,7 +161,7 @@ body {
 .cm-editor .cm-heading-6 { font-size: 1.1em; }
 .cm-editor .cm-wiki-link {
   color: #4f46e5; /* indigo-600 */
-  text-decoration: underline dotted;
+  text-decoration: underline dashed;
   text-decoration-color: #6366f1;
   text-underline-offset: 3px;
   cursor: pointer;
@@ -172,7 +172,7 @@ body {
 .cm-editor .cm-wiki-ghost {
   color: #dc2626; /* red-600 */
   font-weight: 400;
-  text-decoration: underline dotted;
+  text-decoration: underline dashed;
   text-decoration-color: #dc2626;
   text-underline-offset: 3px;
 }
@@ -593,7 +593,7 @@ body {
   color: var(--rz-accent);
   font-weight: 400;
   text-decoration: none;
-  border-bottom: 1px dotted var(--rz-accent-2);
+  border-bottom: 1px dashed var(--rz-accent-2);
   cursor: pointer;
 }
 .theme-rhizoroji .reading-view .wiki-link:hover {
@@ -603,7 +603,7 @@ body {
 .theme-rhizoroji .reading-view .wiki-link.text-red-600,
 .theme-rhizoroji .reading-view .wiki-link.dark\:text-red-400 {
   color: #c0392b;
-  border-bottom: 1px dotted #c0392b;
+  border-bottom: 1px dashed #c0392b;
 }
 .theme-rhizoroji .reading-view li {
   list-style: none;
@@ -741,7 +741,7 @@ body {
 .theme-rhizoroji .cm-editor .cm-wiki-link {
   color: var(--rz-accent);
   text-decoration: none;
-  border-bottom: 1px dotted var(--rz-accent-2);
+  border-bottom: 1px dashed var(--rz-accent-2);
 }
 .theme-rhizoroji .cm-editor .cm-md-link {
   color: var(--rz-link);
@@ -804,5 +804,5 @@ input[type='search']::-webkit-search-cancel-button {
 
 .theme-rhizoroji .cm-editor .cm-wiki-ghost {
   color: #c0392b;
-  border-bottom: 1px dotted #c0392b;
+  border-bottom: 1px dashed #c0392b;
 }

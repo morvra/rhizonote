@@ -51,8 +51,8 @@ export const parseInline = (text: string, existingTitles?: Set<string>) => {
         .replace(/\[\[(.*?)\]\]/g, (_match, title) => {
             const exists = existingTitles ? existingTitles.has(title) : true;
             const className = exists
-                ? "wiki-link text-indigo-600 dark:text-indigo-400 cursor-pointer underline decoration-dotted underline-offset-4"
-                : "wiki-link text-red-600 dark:text-red-400 cursor-pointer underline decoration-dotted underline-offset-4";
+                ? "wiki-link text-indigo-600 dark:text-indigo-400 cursor-pointer underline decoration-dashed underline-offset-4"
+                : "wiki-link text-red-600 dark:text-red-400 cursor-pointer underline decoration-dashed underline-offset-4";
 
             return addPlaceholder(`<span class="${className}" data-link="${escapeHtml(title)}">[[${escapeHtml(title)}]]</span>`);
         })
