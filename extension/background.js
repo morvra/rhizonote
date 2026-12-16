@@ -171,28 +171,6 @@ const flashBadge = async (text, color) => {
 };
 
 
-// Draw the toolbar icon at runtime so no binary asset is needed in the repo.
-const drawIcon = async () => {
-  const size = 128;
-  const canvas = new OffscreenCanvas(size, size);
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#4f46e5';
-  ctx.beginPath();
-  ctx.roundRect(4, 4, 120, 120, 24);
-  ctx.fill();
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 9;
-  ctx.lineCap = 'round';
-  for (const [y, x2] of [[44, 94], [66, 94], [88, 70]]) {
-    ctx.beginPath();
-    ctx.moveTo(34, y);
-    ctx.lineTo(x2, y);
-    ctx.stroke();
-  }
-  await chrome.action.setIcon({ imageData: ctx.getImageData(0, 0, size, size) });
-};
-drawIcon();
-
 // --- Context menus ---
 
 chrome.runtime.onInstalled.addListener(() => {

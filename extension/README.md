@@ -17,7 +17,8 @@ template in the options page.
 
 ## Install (unpacked)
 
-1. Download and unzip, or clone this repository.
+1. Download and unzip, or clone this repository (when cloning, first run
+   `python3 extension/icons/generate.py` to create the icon PNGs).
 2. Open `chrome://extensions`, enable デベロッパーモード, choose
    「パッケージ化されていない拡張機能を読み込む」 and select this
    `extension/` folder.

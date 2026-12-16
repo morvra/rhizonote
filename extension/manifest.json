@@ -1,5 +1,11 @@
 {
   "action": {
+    "default_icon": {
+      "128": "icons/icon128.png",
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+    },
     "default_popup": "popup.html",
     "default_title": "Rhizonote Memo"
   },
@@ -20,6 +26,12 @@
     "https://api.dropboxapi.com/*",
     "https://content.dropboxapi.com/*"
   ],
+  "icons": {
+    "128": "icons/icon128.png",
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png"
+  },
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsj8xjlZhDrb000y4I63EQ/HclaDsAxsAtI4vNPuDr/y8HKOO49e/zSDmgUyIRcVmLsXqCKJwEPMZJFSKgl5SYyzPsUS+bgy1C6Pp4u/OHSgf97BN+BtrkIgMjO5cqMJ9tESiKS36ZMXhg4EjtZ4jIv3pE8oBWAFJB662qDT6uOsKEXIY14qtgkLbOLQH5P3V0PDTvbHlJ4owkR7gMrvFqd4R6jjl4NtY0LKPWCptOi6Lh9KyS+vQ3XEbRcF09JC8IFihlnkUzuX+5mEhVosryZAwG25ak+B0iX3zC8QKEJbjtOx8uUfRWNBT3jflYCjhOq+f45eSv9bBogSkybE1wwIDAQAB",
   "manifest_version": 3,
   "name": "Rhizonote Memo",
@@ -31,5 +43,5 @@
     "activeTab",
     "scripting"
   ],
-  "version": "0.2.2"
+  "version": "0.2.3"
 }
