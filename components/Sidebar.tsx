@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { Note, Folder, SortField, SortDirection } from '../types';
 import { Bookmark, Plus, Search, Trash2, Folder as FolderIcon, FolderOpen, ChevronRight, ChevronDown, Settings, Edit2, RotateCcw, AlertTriangle, X, LayoutGrid, Calendar } from 'lucide-react';
-import { useDebouncedValue } from '../utils/useDebouncedValue';
+import { findMatchingLines, splitMatch, MatchingLine } from '../utils/searchLines';
 
 // HTML5 drag-and-drop is desktop-only; on touch it fights long-press.
 const canDrag = () =>
@@ -20,7 +20,7 @@ interface SidebarProps {
   notes: Note[];
   folders: Folder[];
   activeNoteId: string | null;
-  onSelectNote: (id: string, query?: string) => void;
+  onSelectNote: (id: string, query?: string, lineIndex?: number) => void;
   onCreateNote: () => void;
   onCreateFolder: (parentId: string | null) => void;
   onDeleteNote: (id: string) => void;
@@ -49,41 +49,19 @@ interface SidebarProps {
 interface NoteItemProps {
   note: Note;
   activeNoteId: string | null;
-  onSelect: (id: string, query?: string) => void;
+  onSelect: (id: string, query?: string, lineIndex?: number) => void;
   onToggleBookmark: (id: string) => void;
   onDelete: (id: string) => void;
   onNoteDrop?: (sourceId: string, targetId: string) => void;
   isTrash?: boolean;
   onRestore?: (id: string) => void;
   onPermanentDelete?: (id: string) => void;
-  searchSnippet?: string;
+  searchLines?: MatchingLine[];
+  searchQuery?: string;
   folders?: Folder[];
   onMoveNote?: (noteId: string, folderId: string | null) => void;
   onRenameNote?: (id: string) => void;
 }
-
-// Helper to generate snippet
-const getSearchSnippet = (content: string, query: string) => {
-  if (!query || !content) return undefined;
-  const lowerContent = content.toLowerCase();
-  const lowerQuery = query.toLowerCase();
-  const index = lowerContent.indexOf(lowerQuery);
-  
-  if (index === -1) return undefined;
-
-  // Extract surrounding text
-  const start = Math.max(0, index - 15);
-  const end = Math.min(content.length, index + query.length + 30);
-  let snippet = content.slice(start, end);
-
-  // Replace newlines with spaces to keep it one line
-  snippet = snippet.replace(/[\n\r]+/g, ' ');
-
-  if (start > 0) snippet = '...' + snippet;
-  if (end < content.length) snippet = snippet + '...';
-  
-  return snippet;
-};
 
 const NoteItem: React.FC<NoteItemProps> = ({
   note,
@@ -95,13 +73,15 @@ const NoteItem: React.FC<NoteItemProps> = ({
   isTrash,
   onRestore,
   onPermanentDelete,
-  searchSnippet,
+  searchLines,
+  searchQuery,
   folders,
   onMoveNote,
   onRenameNote
 }) => {
   const [isDragOver, setIsDragOver] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [showAllLines, setShowAllLines] = useState(false);
   const [showFolders, setShowFolders] = useState(false);
   const longPressTimer = useRef<number | null>(null);
   const longPressFired = useRef(false);
@@ -199,9 +179,31 @@ const NoteItem: React.FC<NoteItemProps> = ({
         <div className="flex items-center gap-2 truncate w-full pl-[10px]">
             <span className={`text-sm md:text-xs truncate font-normal ${isTrash ? 'line-through text-slate-400' : ''}`}>{note.title || 'Untitled'}</span>
         </div>
-        {searchSnippet && (
-            <div className="text-[10px] text-slate-400 dark:text-slate-500 pl-[10px] truncate w-full opacity-80">
-                {searchSnippet}
+        {searchLines && searchLines.length > 0 && (
+            <div className="pl-[10px] w-full">
+                {(showAllLines ? searchLines : searchLines.slice(0, 3)).map((line) => {
+                    const parts = searchQuery ? splitMatch(line.text, searchQuery) : null;
+                    return (
+                        <div
+                            key={line.lineIndex}
+                            className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400 truncate w-full hover:text-indigo-600 dark:hover:text-indigo-400"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                onSelect(note.id, searchQuery, line.lineIndex);
+                            }}
+                        >
+                            {parts ? <>{parts[0]}<mark className="bg-yellow-200 dark:bg-yellow-500/40 text-inherit rounded-sm px-px">{parts[1]}</mark>{parts[2]}</> : line.text}
+                        </div>
+                    );
+                })}
+                {searchLines.length > 3 && (
+                    <button
+                        className="text-[10px] text-slate-400 dark:text-slate-500 hover:text-indigo-600 dark:hover:text-indigo-400"
+                        onClick={(e) => { e.stopPropagation(); setShowAllLines(!showAllLines); }}
+                    >
+                        {showAllLines ? '折りたたむ' : `他${searchLines.length - 3}件`}
+                    </button>
+                )}
             </div>
         )}
       </div>
@@ -705,7 +707,8 @@ const Sidebar: React.FC<SidebarProps> = ({
   onOpenDaily
 }) => {
   const [search, setSearch] = React.useState('');
-  const debouncedSearch = useDebouncedValue(search, 250);
+  // Search runs on Enter (not while IME composition is confirming).
+  const [committedSearch, setCommittedSearch] = React.useState('');
   const [trashOpen, setTrashOpen] = React.useState(false);
   // Root notes can be folded away (recipes etc. make the list long);
   // open/closed persists across reloads.
@@ -726,8 +729,8 @@ const Sidebar: React.FC<SidebarProps> = ({
   const trashedFolders = folders.filter(f => f.deletedAt);
 
   // Filter Logic handling 'is:published' command
-  const isPublishedFilter = debouncedSearch.includes('is:published');
-  const cleanSearch = debouncedSearch.replace('is:published', '').trim();
+  const isPublishedFilter = committedSearch.includes('is:published');
+  const cleanSearch = committedSearch.replace('is:published', '').trim();
 
   const filteredNotes = activeNotes.filter((n) => {
       // 1. Filter by published if command is present
@@ -746,7 +749,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     .sort((a, b) => (a.bookmarkOrder || 0) - (b.bookmarkOrder || 0));
   
   // Force search mode if typing text OR using the filter command
-  const isSearching = debouncedSearch.length > 0;
+  const isSearching = committedSearch.length > 0;
 
   const rootFolders = activeFolders.filter(f => f.parentId === null);
   const rootNotes = filteredNotes.filter(n => !n.folderId);
@@ -823,15 +826,22 @@ const Sidebar: React.FC<SidebarProps> = ({
             <div className="relative">
                 <Search size={16} className="absolute left-3 top-3 md:top-2.5 text-slate-500 dark:text-slate-500 md:w-[14px] md:h-[14px]" />
                 <input
-                    type="text"
-                    placeholder="Search..."
+                    type="search"
+                    enterKeyHint="search"
+                    placeholder="Search (Enter)..."
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                            setCommittedSearch(search);
+                            (e.target as HTMLInputElement).blur();
+                        }
+                    }}
                     className="w-full bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-300 text-base md:text-sm rounded pl-10 md:pl-9 pr-10 md:pr-9 py-2 border border-gray-300 dark:border-slate-800 focus:border-indigo-500 focus:outline-none placeholder-slate-400 dark:placeholder-slate-600"
                 />
                 {search.length > 0 && (
                     <button
-                        onClick={() => setSearch('')}
+                        onClick={() => { setSearch(''); setCommittedSearch(''); }}
                         className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 rounded-full hover:bg-gray-200 dark:hover:bg-slate-800 transition-colors"
                         title="Clear search"
                         aria-label="Clear search"
@@ -882,10 +892,11 @@ const Sidebar: React.FC<SidebarProps> = ({
                             key={note.id}
                             note={note}
                             activeNoteId={activeNoteId}
-                            onSelect={(id) => onSelectNote(id, cleanSearch)}
+                            onSelect={(id, query, lineIndex) => onSelectNote(id, query ?? cleanSearch, lineIndex)}
                             onToggleBookmark={onToggleBookmark}
                             onDelete={onDeleteNote}
-                            searchSnippet={getSearchSnippet(note.content, cleanSearch)}
+                            searchLines={findMatchingLines(note.content, cleanSearch)}
+                            searchQuery={cleanSearch}
                             folders={activeFolders}
                             onMoveNote={onMoveNote}
                             onRenameNote={onRenameNote}

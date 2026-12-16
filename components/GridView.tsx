@@ -1,11 +1,11 @@
 import React, { useState, useMemo, useRef, useEffect, useLayoutEffect } from 'react';
 import { Note, SortField, SortDirection } from '../types';
 import { Search, X, Clock, Calendar, ArrowDownAz, ArrowUp, ArrowDown, Globe, Bookmark } from 'lucide-react';
-import { useDebouncedValue } from '../utils/useDebouncedValue';
+import { findMatchingLines, splitMatch } from '../utils/searchLines';
 
 interface GridViewProps {
   notes: Note[];
-  onSelectNote: (id: string, query?: string) => void;
+  onSelectNote: (id: string, query?: string, lineIndex?: number) => void;
   showPublishFeature?: boolean;
   paneIndex?: number;
   // Bumped when All Notes is opened explicitly (button/shortcut):
@@ -39,9 +39,15 @@ const getSnippet = (content: string): string => {
     .slice(0, 150);
 };
 
-const NoteCard: React.FC<{ note: Note; onSelect: () => void }> = ({ note, onSelect }) => {
+const NoteCard: React.FC<{
+  note: Note;
+  onSelect: () => void;
+  searchQuery?: string;
+  onSelectLine?: (lineIndex: number) => void;
+}> = ({ note, onSelect, searchQuery, onSelectLine }) => {
   const thumbnail = getThumbnail(note.content);
   const snippet = getSnippet(note.content);
+  const matchingLines = searchQuery ? findMatchingLines(note.content, searchQuery) : [];
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [titleTwoLines, setTitleTwoLines] = useState(false);
 
@@ -69,9 +75,31 @@ const NoteCard: React.FC<{ note: Note; onSelect: () => void }> = ({ note, onSele
             <h3 ref={titleRef} className="font-bold text-slate-800 dark:text-slate-200 text-sm mb-2 line-clamp-2 leading-normal group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors break-words shrink-0">
                 {note.title || 'Untitled'}
             </h3>
-            <p className={`text-xs text-slate-500 dark:text-slate-400 leading-relaxed break-words ${thumbnail ? (titleTwoLines ? 'line-clamp-1' : 'line-clamp-2') : 'line-clamp-5 md:line-clamp-6'}`}>
-                {snippet || <span className="italic opacity-50">No content</span>}
-            </p>
+            {matchingLines.length > 0 ? (
+              <div className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                {matchingLines.slice(0, thumbnail ? (titleTwoLines ? 1 : 2) : 3).map((line) => {
+                  const parts = searchQuery ? splitMatch(line.text, searchQuery) : null;
+                  return (
+                    <div
+                      key={line.lineIndex}
+                      className="truncate hover:text-indigo-600 dark:hover:text-indigo-400"
+                      onClick={(e) => { e.stopPropagation(); onSelectLine?.(line.lineIndex); }}
+                    >
+                      {parts ? <>{parts[0]}<mark className="bg-yellow-200 dark:bg-yellow-500/40 text-inherit rounded-sm px-px">{parts[1]}</mark>{parts[2]}</> : line.text}
+                    </div>
+                  );
+                })}
+                {matchingLines.length > (thumbnail ? (titleTwoLines ? 1 : 2) : 3) && (
+                  <div className="text-[10px] text-slate-400 dark:text-slate-500">
+                    他{matchingLines.length - (thumbnail ? (titleTwoLines ? 1 : 2) : 3)}件
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className={`text-xs text-slate-500 dark:text-slate-400 leading-relaxed break-words ${thumbnail ? (titleTwoLines ? 'line-clamp-1' : 'line-clamp-2') : 'line-clamp-5 md:line-clamp-6'}`}>
+                  {snippet || <span className="italic opacity-50">No content</span>}
+              </p>
+            )}
         </div>
         {thumbnail ? (
              <div className="h-20 w-full bg-gray-100 dark:bg-slate-950 shrink-0 relative overflow-hidden mt-auto">
@@ -102,7 +130,8 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
     }
   });
   const [search, setSearch] = useState<string>(typeof savedView.search === 'string' ? savedView.search : '');
-  const debouncedSearch = useDebouncedValue(search, 250);
+  // Search runs on Enter (not while IME composition is confirming).
+  const [committedSearch, setCommittedSearch] = useState(search);
   const [sortField, setSortField] = useState<SortField>(
     ['updated', 'created', 'name'].includes(savedView.sortField) ? savedView.sortField : 'updated'
   );
@@ -115,11 +144,11 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
 
   useEffect(() => {
     try {
-      localStorage.setItem('rhizonote_grid_view', JSON.stringify({ search: debouncedSearch, sortField, sortDirection, showPublishedOnly }));
+      localStorage.setItem('rhizonote_grid_view', JSON.stringify({ search: committedSearch, sortField, sortDirection, showPublishedOnly }));
     } catch {
       // storage unavailable; view state just won't persist
     }
-  }, [debouncedSearch, sortField, sortDirection, showPublishedOnly]);
+  }, [committedSearch, sortField, sortDirection, showPublishedOnly]);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // Header tap/click scrolls back to the top (event from App toolbar).
@@ -129,7 +158,7 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
     return () => window.removeEventListener('rhizonote-scroll-top', handleScrollTop);
   }, []);
 
-  const viewKey = JSON.stringify([debouncedSearch, sortField, sortDirection, showPublishedOnly]);
+  const viewKey = JSON.stringify([committedSearch, sortField, sortDirection, showPublishedOnly]);
   const viewKeyRef = useRef(viewKey);
   viewKeyRef.current = viewKey;
 
@@ -183,8 +212,8 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
     }
 
     // Filter by Search
-    if (debouncedSearch) {
-        const lowerQuery = debouncedSearch.toLowerCase();
+    if (committedSearch) {
+        const lowerQuery = committedSearch.toLowerCase();
         activeNotes = activeNotes.filter(n => 
             (n.title || '').toLowerCase().includes(lowerQuery) || 
             (n.content || '').toLowerCase().includes(lowerQuery)
@@ -204,7 +233,7 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
         
         return sortDirection === 'asc' ? result : -result;
     });
-  }, [notes, debouncedSearch, sortField, sortDirection, showPublishedOnly, showPublishFeature]);
+  }, [notes, committedSearch, sortField, sortDirection, showPublishedOnly, showPublishFeature]);
 
   // Bookmarked notes pin to the top, in bookmark order; the rest keep the
   // chosen sort. Pinned notes do not repeat in the main grid.
@@ -214,7 +243,13 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
   const restNotes = filteredNotes.filter(n => !n.isBookmarked);
 
   const renderCard = (note: Note) => (
-    <NoteCard key={note.id} note={note} onSelect={() => onSelectNote(note.id, search)} />
+    <NoteCard
+      key={note.id}
+      note={note}
+      onSelect={() => onSelectNote(note.id, committedSearch || undefined)}
+      searchQuery={committedSearch || undefined}
+      onSelectLine={(lineIndex) => onSelectNote(note.id, committedSearch || undefined, lineIndex)}
+    />
   );
 
   const SortButton = ({ field, icon: Icon, label }: { field: SortField, icon: any, label: string }) => (
@@ -260,15 +295,22 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
                     <div className="relative flex-1 md:max-w-sm">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
                         <input
-                            type="text"
-                            placeholder="Search notes..."
+                            type="search"
+                            enterKeyHint="search"
+                            placeholder="Search notes (Enter)..."
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                            setCommittedSearch(search);
+                            (e.target as HTMLInputElement).blur();
+                        }
+                    }}
                             className="w-full pl-9 pr-9 py-1.5 bg-gray-100 dark:bg-slate-800 border-none rounded-md focus:ring-2 focus:ring-indigo-500 text-slate-800 dark:text-slate-200 placeholder-slate-400 text-sm"
                         />
                         {search && (
                             <button 
-                                onClick={() => setSearch('')}
+                                onClick={() => { setSearch(''); setCommittedSearch(''); }}
                                 className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
                             >
                                 <X size={14} />

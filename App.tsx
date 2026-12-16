@@ -1749,7 +1749,10 @@ export default function App() {
           return (
               <GridView
                 notes={notes}
-                onSelectNote={(id, query) => openNote(id, query)}
+                onSelectNote={(id, query, lineIndex) => {
+                    setHighlightedLine(lineIndex !== undefined ? { noteId: id, lineIndex } : null);
+                    openNote(id, query);
+                }}
                 showPublishFeature={showPublishFeature}
                 paneIndex={paneIndex}
                 scrollResetSeq={gridResetSeq[paneIndex] || 0}
@@ -1821,8 +1824,8 @@ export default function App() {
         notes={notes}
         folders={folders}
         activeNoteId={activeNoteId}
-        onSelectNote={(id, query) => {
-            setHighlightedLine(null);
+        onSelectNote={(id, query, lineIndex) => {
+            setHighlightedLine(lineIndex !== undefined ? { noteId: id, lineIndex } : null);
             openNote(id, query);
         }}
         onCreateNote={handleCreateNote}
