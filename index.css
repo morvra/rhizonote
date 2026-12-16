@@ -172,7 +172,7 @@ body {
 .cm-editor .cm-wiki-ghost {
   color: #dc2626; /* red-600 */
   font-weight: 400;
-  text-decoration: underline dashed;
+  text-decoration: underline dotted;
   text-decoration-color: #dc2626;
   text-underline-offset: 3px;
 }
@@ -603,7 +603,7 @@ body {
 .theme-rhizoroji .reading-view .wiki-link.text-red-600,
 .theme-rhizoroji .reading-view .wiki-link.dark\:text-red-400 {
   color: #c0392b;
-  border-bottom: 1px dashed #c0392b;
+  border-bottom: 1px dotted #c0392b;
 }
 .theme-rhizoroji .reading-view li {
   list-style: none;
@@ -804,5 +804,5 @@ input[type='search']::-webkit-search-cancel-button {
 
 .theme-rhizoroji .cm-editor .cm-wiki-ghost {
   color: #c0392b;
-  border-bottom: 1px dashed #c0392b;
+  border-bottom: 1px dotted #c0392b;
 }
