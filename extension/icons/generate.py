@@ -15,13 +15,13 @@ for size in (16, 32, 48, 128):
     d = ImageDraw.Draw(img)
     u = s / 128
     d.rounded_rectangle([4 * u, 4 * u, 124 * u, 124 * u], radius=24 * u,
-                        fill=(79, 70, 229, 255))
+                        fill=(76, 112, 54, 255))
     for y, x2 in [(44, 94), (66, 94), (88, 70)]:
-        d.line([34 * u, y * u, x2 * u, y * u], fill=(255, 255, 255, 255),
+        d.line([34 * u, y * u, x2 * u, y * u], fill=(255, 253, 246, 255),
                width=int(9 * u))
         for x in (34, x2):
             r = 4.5 * u
             d.ellipse([x * u - r, y * u - r, x * u + r, y * u + r],
-                      fill=(255, 255, 255, 255))
+                      fill=(255, 253, 246, 255))
     img.resize((size, size), Image.LANCZOS).save(out / f'icon{size}.png')
 print('icons written to', out)
