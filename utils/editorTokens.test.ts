@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cycleListMarker, headingLevel, imageOnlyLine, isCodeFence, tokenizeLine } from './editorTokens';
+import { cycleListMarker, headingLevel, toggleTaskCheckbox, imageOnlyLine, isCodeFence, tokenizeLine } from './editorTokens';
 
 describe('tokenizeLine', () => {
   it('finds wiki links, images, links and bare URLs', () => {
@@ -64,5 +64,15 @@ describe('cycleListMarker', () => {
     expect(cycleListMarker('  buy milk')).toEqual({ line: '  - buy milk', cursorShift: 2 });
     expect(cycleListMarker('  - buy milk').cursorShift).toBe(4);
     expect(cycleListMarker('  - [x] buy milk')).toEqual({ line: '  buy milk', cursorShift: -6 });
+  });
+});
+
+describe('toggleTaskCheckbox', () => {
+  it('completes and uncompletes', () => {
+    expect(toggleTaskCheckbox('- [ ] buy')).toEqual({ line: '- [x] buy', completed: true });
+    expect(toggleTaskCheckbox('- [] buy')).toEqual({ line: '- [x] buy', completed: true });
+    expect(toggleTaskCheckbox('  - [x] buy')).toEqual({ line: '  - [ ] buy', completed: false });
+    expect(toggleTaskCheckbox('- buy')).toBeNull();
+    expect(toggleTaskCheckbox('buy')).toBeNull();
   });
 });

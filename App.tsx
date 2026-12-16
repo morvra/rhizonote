@@ -2470,6 +2470,7 @@ export default function App() {
                      <ShortcutRow keys={['Alt', '↓']} description="Move Block Down (with Children)" />
                      <ShortcutRow keys={['Ctrl', '.']} description="Fold / Unfold Section or List Item" />
                      <ShortcutRow keys={['Ctrl', '←']} description="Fold Parent Block" />
+                     <ShortcutRow keys={['Ctrl', 'Enter']} description="Complete Task / Uncomplete" />
                      <ShortcutRow keys={['Tab']} description="Indent (Shift+Tab to Outdent)" />
                      <ShortcutRow keys={['[[']} description="Trigger Link Autocomplete" />
                 </div>

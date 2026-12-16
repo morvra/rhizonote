@@ -117,3 +117,19 @@ export function cycleListMarker(line: string): { line: string; cursorShift: numb
   const indentMatch = line.match(/^(\s*)(.*)$/)!;
   return { line: `${indentMatch[1]}- ${indentMatch[2]}`, cursorShift: 2 };
 }
+
+/**
+ * Toggle a task line's checkbox. Returns the new line and whether it
+ * became completed, or null when the line has no checkbox.
+ */
+export function toggleTaskCheckbox(
+  line: string,
+): { line: string; completed: boolean } | null {
+  const m = line.match(/^(\s*-\s)\[( |x|X)?\](.*)$/);
+  if (!m) return null;
+  const done = m[2] === 'x' || m[2] === 'X';
+  return {
+    line: `${m[1]}[${done ? ' ' : 'x'}]${m[3]}`,
+    completed: !done,
+  };
+}

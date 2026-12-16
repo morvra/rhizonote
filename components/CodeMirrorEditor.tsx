@@ -52,7 +52,7 @@ import {
 } from '@codemirror/search';
 import { Note } from '../types';
 import WikiLinkPopup from './WikiLinkPopup';
-import { cycleListMarker, headingLevel, imageOnlyLine, isCodeFence, tokenizeLine } from '../utils/editorTokens';
+import { cycleListMarker, headingLevel, toggleTaskCheckbox, imageOnlyLine, isCodeFence, tokenizeLine } from '../utils/editorTokens';
 import {
   getEditorSession,
   registerEditorMount,
@@ -817,6 +817,32 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
         return true;
       };
 
+      const completeTaskLine = (view: EditorView): boolean => {
+        const { state } = view;
+        const cursor = state.selection.main.head;
+        const line = state.doc.lineAt(cursor);
+        const result = toggleTaskCheckbox(line.text);
+        if (!result) return false;
+        if (!result.completed) {
+          // Uncomplete: cursor stays where it is.
+          view.dispatch({
+            changes: { from: line.from, to: line.to, insert: result.line },
+            selection: { anchor: cursor },
+          });
+          return true;
+        }
+        // Complete: cursor moves to the start of the next line
+        // (creating it when this is the last line).
+        const hasNext = line.number < state.doc.lines;
+        const insert = result.line + (hasNext ? '' : '\n');
+        view.dispatch({
+          changes: { from: line.from, to: line.to, insert },
+          selection: { anchor: line.from + insert.length + (hasNext ? 1 : 0) },
+          scrollIntoView: true,
+        });
+        return true;
+      };
+
       const extractSelection = (view: EditorView): boolean => {
         const { from, to } = view.state.selection.main;
         if (from === to || !propsRef.current.onExtractNote) return true;
@@ -934,6 +960,7 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
             { key: 'Alt-ArrowDown', run: moveBlock(1) },
             { key: 'Ctrl-ArrowLeft', run: foldParent },
             { key: 'Ctrl-.', run: toggleFold },
+            { key: 'Ctrl-Enter', run: completeTaskLine },
             { key: 'Mod-ArrowDown', run: moveLineDown },
             { key: 'Tab', run: indentMore, shift: indentLess },
             { key: 'Enter', run: enterListContinuation },
