@@ -385,7 +385,7 @@ body {
   --rz-accent-soft: rgba(150, 193, 136, 0.28);
   --rz-link: #4c7036;
   --rz-related-bg: #f5efdd;
-  --rz-grid-bg: #ede3c8;
+  --rz-grid-bg: #f5efdd;
   --rz-code-bg: #f1ead6;
   --rz-code-text: #2f3527;
 }
@@ -403,7 +403,7 @@ body {
   --rz-accent-soft: rgba(150, 193, 136, 0.2);
   --rz-link: #b5d6a4;
   --rz-related-bg: #20291a;
-  --rz-grid-bg: #141a10;
+  --rz-grid-bg: #20291a;
   --rz-code-bg: #2c3624;
   --rz-code-text: #ece7d8;
 }
