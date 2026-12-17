@@ -1032,7 +1032,14 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
               const link = target.closest('[data-url]');
               if (link) {
                 event.preventDefault();
-                window.open(link.getAttribute('data-url') || '', '_blank');
+                const url = link.getAttribute('data-url') || '';
+                // In-app hash routes (#/all?q=..., #/note/...) navigate
+                // in place like wiki links, not in a new tab.
+                const hashRoute = url.startsWith('#/')
+                  ? url
+                  : url.match(/\/rhizonote\/(#\/.*)$/)?.[1];
+                if (hashRoute) window.location.hash = hashRoute;
+                else window.open(url, '_blank');
                 return true;
               }
               return false;

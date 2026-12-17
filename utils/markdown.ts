@@ -46,7 +46,11 @@ export const parseInline = (text: string, existingTitles?: Set<string>) => {
             return addPlaceholder(`<img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" class="max-w-full rounded-lg border border-gray-200 dark:border-slate-800 align-top" />`);
         })
         .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_match, txt, href) => {
-            return addPlaceholder(`<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" class="text-blue-600 dark:text-blue-400 hover:underline">${escapeHtml(txt)}</a>`);
+            const inApp = href.startsWith('#/') || /\/rhizonote\/#\//.test(href);
+            const hashHref = href.startsWith('#/') ? href : href.match(/\/rhizonote\/(#\/.*)$/)?.[1] || href;
+            return addPlaceholder(inApp
+              ? `<a href="${escapeHtml(hashHref)}" class="text-blue-600 dark:text-blue-400 hover:underline">${escapeHtml(txt)}</a>`
+              : `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" class="text-blue-600 dark:text-blue-400 hover:underline">${escapeHtml(txt)}</a>`);
         })
         .replace(/\[\[(.*?)\]\]/g, (_match, title) => {
             const exists = existingTitles ? existingTitles.has(title) : true;
