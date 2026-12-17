@@ -806,3 +806,11 @@ input[type='search']::-webkit-search-cancel-button {
   color: #c0392b;
   border-bottom: 1px dashed #c0392b;
 }
+
+/* Rhizoroji Dark: selection needs more presence on the dark ground. */
+.theme-rhizoroji.dark .cm-editor.cm-focused .cm-selectionBackground {
+  background: rgba(150, 193, 136, 0.45);
+}
+.theme-rhizoroji.dark ::selection {
+  background: rgba(150, 193, 136, 0.45);
+}
