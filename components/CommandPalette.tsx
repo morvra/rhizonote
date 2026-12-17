@@ -144,7 +144,7 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose, comman
     <div className="fixed inset-0 z-[100] flex items-start justify-center pt-[20vh] px-4">
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
       
-      <div className="relative w-full max-w-2xl bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-gray-200 dark:border-slate-700 overflow-hidden flex flex-col max-h-[60vh] animate-in fade-in zoom-in-95 duration-100">
+      <div className="relative w-full max-w-2xl bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-gray-200 dark:border-slate-700 overflow-hidden flex flex-col max-h-[60vh] duration-100">
         <div className="flex items-center px-4 py-3 border-b border-gray-200 dark:border-slate-800 shrink-0">
           <Search className="w-5 h-5 text-slate-400 mr-3" />
           <input

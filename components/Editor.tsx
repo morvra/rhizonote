@@ -909,7 +909,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                             />
                             
                             {/* ドロップダウンメニュー本体 */}
-                            <div className="absolute right-0 top-full mt-1 w-64 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-lg shadow-xl p-2 z-50 flex flex-col gap-1 animate-in fade-in zoom-in-95 duration-100 origin-top-right">
+                            <div className="absolute right-0 top-full mt-1 w-64 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-lg shadow-xl p-2 z-50 flex flex-col gap-1 duration-100 origin-top-right">
                                 
                                 {/* プレビュー切り替え */}
                                 <button
@@ -1055,7 +1055,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
 
                         {showInfo && (
                             <div className="absolute right-0 top-full pt-2 z-50">
-                                <div className="w-72 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-lg shadow-xl p-4 text-sm animate-in fade-in zoom-in-95 duration-100">
+                                <div className="w-72 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-lg shadow-xl p-4 text-sm duration-100">
                                     <div className="space-y-4">
                                         
                                         <div>
@@ -1199,7 +1199,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
 
         {/* Duplicate Warning Banner */}
         {duplicateNote && (
-            <div className="mt-2 flex items-center justify-between bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800/50 rounded-md px-3 py-2 animate-in fade-in slide-in-from-top-1 duration-200">
+            <div className="mt-2 flex items-center justify-between bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800/50 rounded-md px-3 py-2 duration-200">
                 <div className="flex items-center gap-2 text-amber-700 dark:text-amber-400 text-sm">
                     <AlertTriangle size={16} className="shrink-0" />
                     <span>
@@ -1220,7 +1220,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
         )}
         
         {linkedNotesCount > 0 && !duplicateNote && (
-            <div className="mt-2 flex items-center animate-in fade-in slide-in-from-top-1 duration-200">
+            <div className="mt-2 flex items-center duration-200">
                 <button
                     onClick={() => {
                         onRefactorLinks(originalTitle, note.title);
@@ -1271,12 +1271,12 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                 {selectionMenu && (
                     <div
                         className={`
-                            flex items-center bg-white dark:bg-slate-800 shadow-xl border border-gray-200 dark:border-slate-700 ${isCoarsePointer ? 'gap-1' : 'gap-0.5'} animate-in fade-in duration-100
+                            flex items-center bg-white dark:bg-slate-800 shadow-xl border border-gray-200 dark:border-slate-700 ${isCoarsePointer ? 'gap-1' : 'gap-0.5'} duration-100
                             ${isCoarsePointer
                                 ? 'fixed left-1/2 z-[60] rounded-full px-2.5 py-2 shadow-2xl -translate-x-1/2 bg-white/90 dark:bg-slate-800/90 backdrop-blur-xl'
                                 : selectionMenu.showBelow
-                                    ? 'absolute z-50 rounded-md p-1 -translate-x-1/2 mt-8 zoom-in-95'
-                                    : 'absolute z-50 rounded-md p-1 -translate-x-1/2 -translate-y-full mt-[-10px] zoom-in-95'
+                                    ? 'absolute z-50 rounded-md p-1 -translate-x-1/2 mt-8'
+                                    : 'absolute z-50 rounded-md p-1 -translate-x-1/2 -translate-y-full mt-[-10px]'
                             }
                         `}
                         style={isCoarsePointer
