@@ -73,10 +73,15 @@ const NoteCard: React.FC<{
   return (
     <div
         onClick={onSelect}
-        className="note-grid-card group bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl overflow-hidden cursor-pointer hover:shadow-lg hover:border-indigo-300 dark:hover:border-indigo-700 transition-all duration-200 flex flex-col h-[176px] md:h-[200px]"
+        className="note-grid-card group relative bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl overflow-hidden cursor-pointer hover:shadow-lg hover:border-indigo-300 dark:hover:border-indigo-700 transition-all duration-200 flex flex-col h-[176px] md:h-[200px]"
     >
+        {note.isPublished && (
+            <span className="absolute top-2 right-2 text-emerald-600 dark:text-emerald-400" title="Published">
+                <Globe size={14} />
+            </span>
+        )}
         <div className="p-3 flex flex-col flex-1 min-h-0 overflow-hidden">
-            <h3 ref={titleRef} className="font-bold text-slate-800 dark:text-slate-200 text-sm mb-2 line-clamp-2 leading-normal group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors break-words shrink-0">
+            <h3 ref={titleRef} className={`font-bold text-slate-800 dark:text-slate-200 text-sm mb-2 line-clamp-2 leading-normal group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors break-words shrink-0 ${note.isPublished ? 'pr-5' : ''}`}>
                 {note.title || 'Untitled'}
             </h3>
             {matchingLines.length > 0 ? (
@@ -136,9 +141,14 @@ const SearchResultRow: React.FC<{
   return (
     <div
       onClick={onSelect}
-      className="note-grid-card bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl px-4 py-3 cursor-pointer hover:border-indigo-300 dark:hover:border-indigo-700 transition-colors"
+      className="note-grid-card relative bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl px-4 py-3 cursor-pointer hover:border-indigo-300 dark:hover:border-indigo-700 transition-colors"
     >
-      <h3 className="font-bold text-slate-800 dark:text-slate-200 text-sm mb-1 break-words">
+      {note.isPublished && (
+        <span className="absolute top-3 right-3 text-emerald-600 dark:text-emerald-400" title="Published">
+          <Globe size={14} />
+        </span>
+      )}
+      <h3 className={`font-bold text-slate-800 dark:text-slate-200 text-sm mb-1 break-words ${note.isPublished ? 'pr-5' : ''}`}>
         {note.title || 'Untitled'}
       </h3>
       {shown.map((line) => {
