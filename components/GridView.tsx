@@ -11,6 +11,10 @@ interface GridViewProps {
   // Bumped when All Notes is opened explicitly (button/shortcut):
   // start at the top instead of restoring the saved position.
   scrollResetSeq?: number;
+  // Committed search query, mirrored into the URL (#/all?q=...) by App
+  // so searches can be linked and bookmarked.
+  searchQuery?: string;
+  onSearchQueryChange?: (query: string) => void;
 }
 
 // Session-only All Notes scroll positions, per pane. Restored when
@@ -161,7 +165,7 @@ const SearchResultRow: React.FC<{
   );
 };
 
-const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFeature = false, paneIndex = 0, scrollResetSeq = 0 }) => {
+const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFeature = false, paneIndex = 0, scrollResetSeq = 0, searchQuery, onSearchQueryChange }) => {
   // Search / sort / published filter persist across note navigation and
   // reloads (localStorage), restored on mount.
   const [savedView] = useState(() => {
@@ -171,9 +175,22 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
       return {};
     }
   });
-  const [search, setSearch] = useState<string>(typeof savedView.search === 'string' ? savedView.search : '');
+  const [search, setSearch] = useState<string>(
+    searchQuery !== undefined ? searchQuery
+      : typeof savedView.search === 'string' ? savedView.search : ''
+  );
   // Search runs on Enter (not while IME composition is confirming).
-  const [committedSearch, setCommittedSearch] = useState(search);
+  // The committed query lives in App and is mirrored into the URL.
+  const [localCommitted, setLocalCommitted] = useState(search);
+  const committedSearch = searchQuery !== undefined ? searchQuery : localCommitted;
+  const setCommittedSearch = (q: string) => {
+    setLocalCommitted(q);
+    onSearchQueryChange?.(q);
+  };
+  // Back/forward or a bookmarked link changes the query from outside.
+  useEffect(() => {
+    if (searchQuery !== undefined) setSearch(searchQuery);
+  }, [searchQuery]);
   const [sortField, setSortField] = useState<SortField>(
     ['updated', 'created', 'name'].includes(savedView.sortField) ? savedView.sortField : 'updated'
   );

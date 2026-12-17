@@ -19,17 +19,29 @@ const generateId = () => Math.random().toString(36).substr(2, 9);
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 const VIEW_GRID = 'rhizonote_grid_view';
 
-// Hash routing: #/all for All Notes, #/note/<id> for a note.
+// Hash routing: #/all for All Notes (with ?q=<query> when searching, so
+// searches can be linked/bookmarked), #/note/<id> for a note.
 // The URL reflects the active pane. Note ids (not titles) are used so
 // renames don't break links; ids are stable across devices via frontmatter.
-const routeHashFor = (target: string | null): string =>
-    !target || target === VIEW_GRID ? '#/all' : `#/note/${encodeURIComponent(target)}`;
+const routeHashFor = (target: string | null, gridQuery = ''): string => {
+    if (!target || target === VIEW_GRID) {
+        return gridQuery ? `#/all?q=${encodeURIComponent(gridQuery)}` : '#/all';
+    }
+    return `#/note/${encodeURIComponent(target)}`;
+};
 
-const parseRouteHash = (hash: string): string | null => {
-    if (hash === '#/all' || hash === '#/') return VIEW_GRID;
+const parseRouteHash = (hash: string): { target: string; query: string } | null => {
+    if (hash === '#/all' || hash === '#/') return { target: VIEW_GRID, query: '' };
+    const allMatch = hash.match(/^#\/all\?q=(.*)$/);
+    if (allMatch) {
+        let query = allMatch[1];
+        try { query = decodeURIComponent(query); } catch { /* keep raw */ }
+        return { target: VIEW_GRID, query };
+    }
     const match = hash.match(/^#\/note\/(.+)$/);
     if (match) {
-        try { return decodeURIComponent(match[1]); } catch { return match[1]; }
+        try { return { target: decodeURIComponent(match[1]), query: '' }; }
+        catch { return { target: match[1], query: '' }; }
     }
     return null;
 };
@@ -345,14 +357,22 @@ export default function App() {
 
   // A route in the URL wins over the saved pane state on load.
   const initialRoute = parseRouteHash(window.location.hash);
+  // All Notes committed search, mirrored into the URL as #/all?q=...
+  const [gridQuery, setGridQuery] = useState<string>(() => {
+      if (initialRoute?.target === VIEW_GRID && initialRoute.query) return initialRoute.query;
+      try {
+          const saved = JSON.parse(localStorage.getItem('rhizonote_grid_view') || '{}');
+          return typeof saved.search === 'string' ? saved.search : '';
+      } catch { return ''; }
+  });
 
   const [panes, setPanes] = useState<(string | null)[]>(() => {
-      if (initialRoute) return [initialRoute, null];
+      if (initialRoute) return [initialRoute.target, null];
       const saved = localStorage.getItem(LS_KEY_PANES);
       return saved ? JSON.parse(saved) : [VIEW_GRID, null]; // Default to Grid View
   });
   const [history, setHistory] = useState<PaneHistory[]>([
-      { stack: [initialRoute ?? VIEW_GRID], currentIndex: 0 },
+      { stack: [initialRoute?.target ?? VIEW_GRID], currentIndex: 0 },
       { stack: [], currentIndex: -1 }
   ]);
 
@@ -382,7 +402,7 @@ export default function App() {
 
   useEffect(() => {
       const target = panes[activePaneIndex];
-      const hash = routeHashFor(target);
+      const hash = routeHashFor(target, gridQuery);
       const isFirst = prevRouteRef.current === null;
       prevRouteRef.current = { target, active: activePaneIndex };
       // Never clobber a legacy Dropbox token hash before auth handling reads it.
@@ -398,13 +418,16 @@ export default function App() {
       } else {
           window.history.pushState(null, '', hash);
       }
-  }, [panes, activePaneIndex]);
+  }, [panes, activePaneIndex, gridQuery]);
 
   // Browser back/forward (and manual hash edits) drive the active pane.
   useEffect(() => {
       const onHashChange = () => {
-          const target = parseRouteHash(window.location.hash);
-          if (!target || target === panes[activePaneIndex]) return;
+          const route = parseRouteHash(window.location.hash);
+          if (!route) return;
+          const target = route.target;
+          if (target === VIEW_GRID) setGridQuery(route.query);
+          if (target === panes[activePaneIndex]) return;
           setPanes(prev => {
               const next = [...prev];
               next[activePaneIndex] = target;
@@ -1781,6 +1804,8 @@ export default function App() {
                 showPublishFeature={showPublishFeature}
                 paneIndex={paneIndex}
                 scrollResetSeq={gridResetSeq[paneIndex] || 0}
+                searchQuery={gridQuery}
+                onSearchQueryChange={setGridQuery}
               />
           );
       }
