@@ -819,3 +819,11 @@ input[type='search']::-webkit-search-cancel-button {
 @media (prefers-reduced-motion: reduce) {
   .flip-in-right, .flip-in-left { animation: none; }
 }
+
+/* Random note: dealt in diagonally from the top right. */
+@keyframes deal-in {
+  from { transform: translate(36px, -28px) rotate(1.2deg) scale(0.99); opacity: 0.3; }
+  to { transform: none; opacity: 1; }
+}
+.deal-in { animation: deal-in 220ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .deal-in { animation: none; } }

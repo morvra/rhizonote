@@ -473,7 +473,7 @@ export default function App() {
 
   // Gesture State for Edge Swipe
   const touchStartRef = useRef<{ x: number, y: number } | null>(null);
-  const [flipState, setFlipState] = useState<{ noteId: string; dir: 1 | -1; seq: number } | null>(null);
+  const [flipState, setFlipState] = useState<{ noteId: string; dir: 1 | -1 | 0; seq: number } | null>(null);
   const [swipeHint, setSwipeHint] = useState<{ dir: 1 | -1; title: string } | null>(null);
   const swipeRef = useRef<{ x: number; y: number; cancelled: boolean } | null>(null);
 
@@ -1106,6 +1106,8 @@ export default function App() {
     if (activeNotes.length > 0) {
         const randomIndex = Math.floor(Math.random() * activeNotes.length);
         const randomNote = activeNotes[randomIndex];
+        setFlipState(prev => ({ noteId: randomNote.id, dir: 0, seq: (prev?.seq || 0) + 1 }));
+        (document.activeElement as HTMLElement | null)?.blur?.();
         openNote(randomNote.id);
     }
   };
@@ -1868,7 +1870,7 @@ export default function App() {
       if (note) {
           const flipping = flipState && flipState.noteId === note.id && isActive;
           return (
-            <div key={flipping ? `flip-${flipState.seq}` : 'pane'} className={`h-full ${flipping ? (flipState.dir === 1 ? 'flip-in-right' : 'flip-in-left') : ''}`}>
+            <div key={flipping ? `flip-${flipState.seq}` : 'pane'} className={`h-full ${flipping ? (flipState.dir === 1 ? 'flip-in-right' : flipState.dir === -1 ? 'flip-in-left' : 'deal-in') : ''}`}>
             <Editor
                 // Remount per note so local/debounced state (incl. related
                 // notes) can never leak from the previously shown note.
