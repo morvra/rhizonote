@@ -1870,7 +1870,7 @@ export default function App() {
       if (note) {
           const flipping = flipState && flipState.noteId === note.id && isActive;
           return (
-            <div key={flipping ? `flip-${flipState.seq}` : 'pane'} className={`h-full ${flipping ? (flipState.dir === 1 ? 'flip-in-right' : flipState.dir === -1 ? 'flip-in-left' : 'deal-in') : ''}`}>
+            <div key={flipping ? `flip-${flipState.seq}` : 'pane'} className={`h-full ${flipping ? (flipState.dir === 1 ? 'flip-in-right' : flipState.dir === -1 ? 'flip-in-left' : '') : ''}`}>
             <Editor
                 // Remount per note so local/debounced state (incl. related
                 // notes) can never leak from the previously shown note.
