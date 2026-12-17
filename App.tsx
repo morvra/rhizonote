@@ -475,6 +475,7 @@ export default function App() {
   const touchStartRef = useRef<{ x: number, y: number } | null>(null);
   const [flipState, setFlipState] = useState<{ noteId: string; dir: 1 | -1 | 0; seq: number } | null>(null);
   const [swipeHint, setSwipeHint] = useState<{ dir: 1 | -1; title: string } | null>(null);
+  const orderedCacheRef = useRef<{ notes: Note[]; query: string; savedRaw: string; publish: boolean; ordered: Note[] } | null>(null);
   const swipeRef = useRef<{ x: number; y: number; cancelled: boolean } | null>(null);
 
   // -- LocalStorage Effects --
@@ -1574,9 +1575,17 @@ export default function App() {
   const neighborNote = (dir: 1 | -1): Note | null => {
     const currentId = panes[activePaneIndex];
     if (!currentId || currentId === VIEW_GRID) return null;
-    let saved: any = {};
-    try { saved = JSON.parse(localStorage.getItem('rhizonote_grid_view') || '{}'); } catch { saved = {}; }
-    const ordered = orderedNotes(notes, { ...saved, search: gridQuery || saved.search || '' }, showPublishFeature);
+    const savedRaw = localStorage.getItem('rhizonote_grid_view') || '{}';
+    const cache = orderedCacheRef.current;
+    let ordered: Note[];
+    if (cache && cache.notes === notes && cache.query === gridQuery && cache.savedRaw === savedRaw && cache.publish === showPublishFeature) {
+      ordered = cache.ordered;
+    } else {
+      let saved: any = {};
+      try { saved = JSON.parse(savedRaw); } catch { saved = {}; }
+      ordered = orderedNotes(notes, { ...saved, search: gridQuery || saved.search || '' }, showPublishFeature);
+      orderedCacheRef.current = { notes, query: gridQuery, savedRaw, publish: showPublishFeature, ordered };
+    }
     const idx = ordered.findIndex(n => n.id === currentId);
     if (idx < 0) return null;
     return ordered[idx + dir] || null;

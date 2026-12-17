@@ -2,6 +2,21 @@ import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { Note, Folder } from '../types';
 import type { CodeMirrorEditorHandle, SelectionMenuInfo } from './CodeMirrorEditor';
 const CodeMirrorEditor = React.lazy(() => import('./CodeMirrorEditor'));
+
+// Link extraction cache across Editor remounts (note flipping remounts
+// the editor per note). Keyed by note id + updatedAt + content length;
+// editing bumps updatedAt, so stale entries are simply not hit.
+const linksCache = new Map<string, string[]>();
+function cachedExtractLinks(note: Note, content: string): string[] {
+  const key = `${note.id}:${note.updatedAt}:${content.length}`;
+  let links = linksCache.get(key);
+  if (!links) {
+    if (linksCache.size > 2000) linksCache.clear();
+    links = extractLinks(content);
+    linksCache.set(key, links);
+  }
+  return links;
+}
 import { extractLinks, renderMarkdown } from '../utils/markdown';
 import { sanitizeNoteHtml } from '../utils/sanitize';
 import { getEditorSession, saveEditorSessionScroll } from '../utils/editorSession';
@@ -533,10 +548,11 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
       activeAllNotes.forEach(n => {
           // For the current note, use the debounced content instead of the stale content in allNotes
           const content = n.id === currentId ? analysisContent : n.content;
-          noteLinksMap.set(n.id, extractLinks(content));
+          noteLinksMap.set(n.id, cachedExtractLinks(n, content));
       });
 
       const getLinksFromMap = (n: Note) => noteLinksMap.get(n.id) || [];
+      const noteByTitle = new Map(activeAllNotes.map(n => [n.title, n]));
 
       // 1. Outgoing (using the debounced content of current note)
       const rawLinks = getLinksFromMap({ ...note, id: currentId, content: analysisContent } as Note);
@@ -545,7 +561,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
       seenIds.add(currentId); // 自分自身は除外
 
       rawLinks.forEach(linkTitle => {
-          let target = activeAllNotes.find(n => n.title === linkTitle);
+          let target = noteByTitle.get(linkTitle);
           
           if (target) {
               if (!seenIds.has(target.id)) {
@@ -616,7 +632,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                   if (link === currentTitle) return; 
                   if (link === neighbor.title) return;
 
-                  const target = activeAllNotes.find(n => n.title === link);
+                  const target = noteByTitle.get(link);
                   if (target && target.id !== currentId) {
                       relatedNotes.push(target);
                   }
@@ -662,7 +678,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
     allNotes.forEach(n => {
         if (n.deletedAt) return;
 
-        const links = extractLinks(n.content);
+        const links = cachedExtractLinks(n, n.content);
         links.forEach(link => {
             if (!existingTitles.has(link) && !seenGhostTitles.has(link)) {
                 seenGhostTitles.add(link);
