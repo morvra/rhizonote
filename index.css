@@ -524,11 +524,7 @@ body {
   color: var(--rz-text);
 }
 .theme-rhizoroji .reading-view {
-  font-family: "LINE Seed JP", "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif;
-  max-width: 760px;
-  margin: 0 auto;
   padding: 1rem 1rem 3rem;
-  font-size: 1rem !important;
   line-height: 1.75;
   color: var(--rz-text);
 }

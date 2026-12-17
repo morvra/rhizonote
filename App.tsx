@@ -227,9 +227,10 @@ export default function App() {
   // Settings State
   const [theme, setTheme] = useState<Theme>(() => {
       const saved = localStorage.getItem(LS_KEY_THEME);
-      return saved === 'light' || saved === 'dark' || saved === 'rhizoroji' || saved === 'rhizoroji-dark'
-        ? saved
-        : 'dark';
+      // Light/Dark are the Rhizoroji palettes; old plain themes map onto them.
+      if (saved === 'rhizoroji' || saved === 'light') return 'rhizoroji';
+      if (saved === 'rhizoroji-dark' || saved === 'dark') return 'rhizoroji-dark';
+      return 'rhizoroji';
   });
 
   const uiSettings = useMemo(() => {
@@ -2170,26 +2171,6 @@ export default function App() {
                         <span>Theme</span>
                     </div>
                     <div className="grid grid-cols-2 gap-2 bg-gray-100 dark:bg-slate-950 p-1 rounded-lg">
-                        <button 
-                            onClick={() => setTheme('light')}
-                            className={`flex items-center justify-center gap-2 py-2 rounded-md text-sm font-medium transition-colors ${
-                                theme === 'light' 
-                                ? 'bg-white text-indigo-600 shadow-sm' 
-                                : 'text-gray-500 hover:text-gray-900 dark:text-slate-500 dark:hover:text-slate-300'
-                            }`}
-                        >
-                            <Sun size={16} /> Light
-                        </button>
-                        <button 
-                            onClick={() => setTheme('dark')}
-                            className={`flex items-center justify-center gap-2 py-2 rounded-md text-sm font-medium transition-colors ${
-                                theme === 'dark' 
-                                ? 'bg-slate-800 text-white shadow-sm' 
-                                : 'text-gray-500 hover:text-gray-900 dark:text-slate-500 dark:hover:text-slate-300'
-                            }`}
-                        >
-                            <Moon size={16} /> Dark
-                        </button>
                         <button
                             onClick={() => setTheme('rhizoroji')}
                             className={`flex items-center justify-center gap-2 py-2 rounded-md text-sm font-medium transition-colors ${
@@ -2198,7 +2179,7 @@ export default function App() {
                                 : 'text-gray-500 hover:text-gray-900 dark:text-slate-500 dark:hover:text-slate-300'
                             }`}
                         >
-                            <Leaf size={16} /> Rhizoroji
+                            <Sun size={16} /> Light
                         </button>
                         <button
                             onClick={() => setTheme('rhizoroji-dark')}
@@ -2208,7 +2189,7 @@ export default function App() {
                                 : 'text-gray-500 hover:text-gray-900 dark:text-slate-500 dark:hover:text-slate-300'
                             }`}
                         >
-                            <Leaf size={16} /> Rhizoroji Dark
+                            <Moon size={16} /> Dark
                         </button>
                     </div>
                 </div>

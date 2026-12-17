@@ -17,14 +17,16 @@
       // flashes white: classes, background, and theme-color.
       (function() {
         try {
-          var theme = localStorage.getItem('rhizonote_theme') || 'dark';
+          var theme = localStorage.getItem('rhizonote_theme') || 'rhizoroji';
+          if (theme === 'light') theme = 'rhizoroji';
+          if (theme === 'dark') theme = 'rhizoroji-dark';
           var backgrounds = {
             'light': '#ffffff',
             'dark': '#020617',
             'rhizoroji': '#faf6ec',
             'rhizoroji-dark': '#1a2016'
           };
-          if (!backgrounds[theme]) theme = 'dark';
+          if (!backgrounds[theme]) theme = 'rhizoroji';
           var root = document.documentElement;
           root.classList.toggle('dark', theme === 'dark' || theme === 'rhizoroji-dark');
           root.classList.toggle('theme-rhizoroji', theme === 'rhizoroji' || theme === 'rhizoroji-dark');
