@@ -12,18 +12,24 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <meta name="theme-color" content="#ffffff" />
     <script>
-      // Apply theme immediately to prevent flashing
+      // Apply the saved theme before first paint so the page never
+      // flashes white: classes, background, and theme-color.
       (function() {
         try {
-          const savedTheme = localStorage.getItem('rhizonote_theme');
-          // Default to 'dark' if no setting exists, matching App.tsx logic
-          const theme = savedTheme || 'dark';
-
-          if (theme === 'dark') {
-            document.documentElement.classList.add('dark');
-          } else {
-            document.documentElement.classList.remove('dark');
-          }
+          var theme = localStorage.getItem('rhizonote_theme') || 'dark';
+          var backgrounds = {
+            'light': '#ffffff',
+            'dark': '#020617',
+            'rhizoroji': '#faf6ec',
+            'rhizoroji-dark': '#1a2016'
+          };
+          if (!backgrounds[theme]) theme = 'dark';
+          var root = document.documentElement;
+          root.classList.toggle('dark', theme === 'dark' || theme === 'rhizoroji-dark');
+          root.classList.toggle('theme-rhizoroji', theme === 'rhizoroji' || theme === 'rhizoroji-dark');
+          root.style.backgroundColor = backgrounds[theme];
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', backgrounds[theme]);
         } catch (e) {
           console.error('Error applying theme:', e);
         }
