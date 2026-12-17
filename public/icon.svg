@@ -1,4 +1,19 @@
 <svg width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
-  <rect width="512" height="512" fill="#ffffff"/>
-  <text x="50%" y="50%" font-family="'Times New Roman', Times, serif" font-size="300" fill="#000000" text-anchor="middle" dy=".35em">Rn</text>
+  <rect width="512" height="512" fill="#4c7036"/>
+  <g stroke="#fffdf6" stroke-width="30" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M76 336 L176 336 L176 126 L296 126 L376 206 L296 286 L176 286"/>
+    <path d="M256 286 L376 406 L446 406"/>
+    <path d="M176 336 L116 436"/>
+    <path d="M376 206 L446 136"/>
+  </g>
+  <g fill="#96c188">
+    <circle cx="176" cy="286" r="34"/>
+    <circle cx="376" cy="206" r="32"/>
+    <circle cx="176" cy="126" r="32"/>
+  </g>
+  <g fill="#fffdf6">
+    <circle cx="76" cy="336" r="24"/>
+    <circle cx="446" cy="406" r="24"/>
+    <circle cx="446" cy="126" r="24"/>
+  </g>
 </svg>
