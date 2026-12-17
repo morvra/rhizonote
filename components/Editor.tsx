@@ -49,6 +49,7 @@ interface EditorProps {
   publishSiteUrl?: string;
   onDeleteNote?: (id: string) => void;
   onToggleBookmark?: (id: string) => void;
+  suppressAutoFocus?: boolean;
 }
 
 // Helper to format date
@@ -132,7 +133,7 @@ const NoteCard: React.FC<NoteCardProps> = ({ note, onLinkClick, direction = null
 };
 
 
-const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLinkClick, onRefactorLinks, onCreateNoteWithContent, onMergeNotes, fontSize, isActive = true, highlightedLine, searchQuery, showPublishFeature = false, mode, onModeChange, focusRequest, publishSiteUrl, onDeleteNote, onToggleBookmark }) => {
+const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLinkClick, onRefactorLinks, onCreateNoteWithContent, onMergeNotes, fontSize, isActive = true, highlightedLine, searchQuery, showPublishFeature = false, mode, onModeChange, focusRequest, publishSiteUrl, onDeleteNote, onToggleBookmark, suppressAutoFocus }) => {
   const cmRef = useRef<CodeMirrorEditorHandle>(null);
   const editorRootRef = useRef<HTMLDivElement>(null);
   const pendingNoteSearchRef = useRef<boolean | null>(null);
@@ -707,8 +708,8 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
     // Explicit creation focus goes through focusRequest instead.
     // Selection is restored via initialSelection on mount; this covers
     // the already-mounted editor (pane switch back).
-    if (window.innerWidth >= 768) cmRef.current?.focus();
-  }, [mode, isActive]);
+    if (window.innerWidth >= 768 && !suppressAutoFocus) cmRef.current?.focus();
+  }, [mode, isActive, suppressAutoFocus]);
 
   // Explicit focus request from App (new note / ghost / daily note creation).
   // Runs after the generic focus effects above so it wins.
@@ -1257,7 +1258,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                     onSearchOpen={() => setActiveSearchQuery('')}
                     initialSelection={savedBodySelectionRef.current}
                     restoreSelection={restoreSelectionRef.current && !savedBodySelectionRef.current}
-                    autoFocus={isActive && window.innerWidth >= 768}
+                    autoFocus={isActive && window.innerWidth >= 768 && !suppressAutoFocus}
                     existingTitles={existingTitles}
                     currentNoteId={note.id}
                     linkCandidates={linkCandidates}

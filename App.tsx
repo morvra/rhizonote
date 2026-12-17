@@ -473,6 +473,7 @@ export default function App() {
 
   // Gesture State for Edge Swipe
   const touchStartRef = useRef<{ x: number, y: number } | null>(null);
+  const [flipState, setFlipState] = useState<{ noteId: string; dir: 1 | -1; seq: number } | null>(null);
   const [swipeHint, setSwipeHint] = useState<{ dir: 1 | -1; title: string } | null>(null);
   const swipeRef = useRef<{ x: number; y: number; cancelled: boolean } | null>(null);
 
@@ -1580,7 +1581,10 @@ export default function App() {
   };
   const flipNote = (dir: 1 | -1) => {
     const next = neighborNote(dir);
-    if (next) openNote(next.id);
+    if (!next) return;
+    setFlipState(prev => ({ noteId: next.id, dir, seq: (prev?.seq || 0) + 1 }));
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    openNote(next.id);
   };
 
   // Edge Swipe Handler
@@ -1862,7 +1866,9 @@ export default function App() {
       
       const note = getNoteById(paneId);
       if (note) {
+          const flipping = flipState && flipState.noteId === note.id && isActive;
           return (
+            <div key={flipping ? `flip-${flipState.seq}` : 'pane'} className={`h-full ${flipping ? (flipState.dir === 1 ? 'flip-in-right' : 'flip-in-left') : ''}`}>
             <Editor
                 // Remount per note so local/debounced state (incl. related
                 // notes) can never leak from the previously shown note.
@@ -1890,7 +1896,9 @@ export default function App() {
                 publishSiteUrl={publishSiteUrl}
                 onDeleteNote={handleDeleteNote}
                 onToggleBookmark={handleToggleBookmark}
+                suppressAutoFocus={!!flipping}
             />
+            </div>
           );
       }
       

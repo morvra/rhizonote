@@ -810,3 +810,12 @@ input[type='search']::-webkit-search-cancel-button {
 .theme-rhizoroji.dark ::selection {
   background: rgba(150, 193, 136, 0.45);
 }
+
+/* Note flipping: slide in from the direction of travel. */
+@keyframes flip-in-right { from { transform: translateX(28px); opacity: 0.35; } to { transform: none; opacity: 1; } }
+@keyframes flip-in-left { from { transform: translateX(-28px); opacity: 0.35; } to { transform: none; opacity: 1; } }
+.flip-in-right { animation: flip-in-right 180ms ease-out; }
+.flip-in-left { animation: flip-in-left 180ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .flip-in-right, .flip-in-left { animation: none; }
+}
