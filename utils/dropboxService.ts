@@ -1,5 +1,6 @@
 import { Dropbox, DropboxAuth } from 'dropbox';
 import { Note, Folder } from '../types';
+import { emptySide } from './syncMerge';
 
 const CLIENT_ID = '2reog117jgm9gmw';
 
@@ -278,7 +279,7 @@ export const syncDropboxData = async (
 
                 // ローカルに同じパスのノートがあり、かつローカルの方が新しい（または同じ）場合
                 // ※ Dropboxの時刻と数秒のズレを許容するために2秒のバッファを持たせる
-                if (localMatch && localMatch.updatedAt >= (remoteTime - 2000)) {
+                if (localMatch && localMatch.content.trim() !== '' && localMatch.updatedAt >= (remoteTime - 2000)) {
                     // ダウンロードをスキップし、既存のローカル情報を「リモート情報」として仮登録
                     // これにより Step 5 のマージロジックで「リモートにファイルが存在する」ことを認識させます
                     const noteId = localMatch.id;
@@ -368,6 +369,9 @@ export const syncDropboxData = async (
         if (files.length > 1) {
             // Sort by modification time (newest first)
             files.sort((a, b) => {
+                const emptyA = a.note.content.trim() === '' ? 1 : 0;
+                const emptyB = b.note.content.trim() === '' ? 1 : 0;
+                if (emptyA !== emptyB) return emptyA - emptyB;
                 const timeA = new Date(a.entry.client_modified).getTime();
                 const timeB = new Date(b.entry.client_modified).getTime();
                 return timeB - timeA;
@@ -432,7 +436,18 @@ export const syncDropboxData = async (
             const remoteTime = remoteNote.updatedAt;
             const timeDiff = Math.abs(localTime - remoteTime);
             
-            if (hasUnsyncedChanges) {
+            const empty = emptySide(localNote.content, remoteNote.content);
+            if (empty === 'local') {
+                // Local body is empty, remote has content: keep remote.
+                log.push(`Empty local kept remote content: ${localNote.title}`);
+                finalNotesMap.set(localNote.id, remoteNote);
+                notesToDownload.push(remoteData);
+            } else if (empty === 'remote') {
+                log.push(`Empty remote kept local content: ${localNote.title}`);
+                notesToUpload.push(localNote);
+                if (!pathsMatch) staleRemotePaths.push(actualRemotePath);
+                finalNotesMap.set(localNote.id, localNote);
+            } else if (hasUnsyncedChanges) {
                 // Local has unsynced changes - ALWAYS prioritize local
                 notesToUpload.push(localNote);
                 if (!pathsMatch) {
