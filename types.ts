@@ -1,7 +1,8 @@
 
 export type SortField = 'name' | 'created' | 'updated';
 export type SortDirection = 'asc' | 'desc';
-export type Theme = 'light' | 'dark' | 'rhizoroji' | 'rhizoroji-dark';
+// Light/Dark are the Rhizoroji palettes (washi / night tea room).
+export type Theme = 'rhizoroji' | 'rhizoroji-dark';
 
 export interface Folder {
   id: string;

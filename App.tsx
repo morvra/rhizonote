@@ -6,7 +6,7 @@ import GridView from './components/GridView';
 import CommandPalette, { CommandItem } from './components/CommandPalette';
 import { Note, Folder, SortField, SortDirection, Theme } from './types';
 import { INITIAL_NOTES, INITIAL_FOLDERS } from './constants';
-import { Columns, Minimize2, Menu, ChevronLeft, ChevronRight, X, Moon, Sun, Leaf, Monitor, Type, PanelLeft, Calendar, Plus, Keyboard, CheckSquare, RefreshCw, LogOut, FileText, Clock, ArrowDownAz, ArrowUp, ArrowDown, Check, AlertCircle, Shuffle, Eye, Bookmark, Terminal, Download, Trash, FileJson, LayoutTemplate, Command, LayoutGrid, Globe, } from 'lucide-react';
+import { Columns, Minimize2, Menu, ChevronLeft, ChevronRight, X, Moon, Sun, Monitor, Type, PanelLeft, Calendar, Plus, Keyboard, CheckSquare, RefreshCw, LogOut, FileText, Clock, ArrowDownAz, ArrowUp, ArrowDown, Check, AlertCircle, Shuffle, Eye, Bookmark, Terminal, Download, Trash, FileJson, LayoutTemplate, Command, LayoutGrid, Globe, } from 'lucide-react';
 import { parseDailyTitle } from './utils/dailyNote';
 import { getDropboxAuthUrl, parseAuthTokenFromUrl, syncDropboxData, getNotePath, getFolderPath, RenameOperation, exchangeCodeForToken } from './utils/dropboxService';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -485,24 +485,13 @@ export default function App() {
 
   useEffect(() => {
     localStorage.setItem(LS_KEY_THEME, theme);
-    const isDark = theme === 'dark' || theme === 'rhizoroji-dark';
-    const isRhizoroji = theme === 'rhizoroji' || theme === 'rhizoroji-dark';
-    document.documentElement.classList.toggle('dark', isDark);
-    document.documentElement.classList.toggle('theme-rhizoroji', isRhizoroji);
-    if (isRhizoroji && !document.getElementById('rhizoroji-theme-font')) {
-      const link = document.createElement('link');
-      link.id = 'rhizoroji-theme-font';
-      link.rel = 'stylesheet';
-      link.href = 'https://fonts.googleapis.com/css2?family=LINE+Seed+JP:wght@400;700;800&display=swap';
-      document.head.appendChild(link);
-    }
+    document.documentElement.classList.toggle('dark', theme === 'rhizoroji-dark');
+    document.documentElement.classList.add('theme-rhizoroji');
     // Keep the PWA status bar the same color as the header.
     const themeColor = document.querySelector('meta[name="theme-color"]');
     if (themeColor) {
       themeColor.setAttribute('content',
-        theme === 'rhizoroji' ? '#faf6ec'
-        : theme === 'rhizoroji-dark' ? '#1a2016'
-        : theme === 'dark' ? '#020617' : '#ffffff');
+        theme === 'rhizoroji-dark' ? '#1a2016' : '#faf6ec');
     }
   }, [theme]);
 
