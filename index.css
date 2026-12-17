@@ -376,8 +376,8 @@ body {
   --rz-bg-2: #fffdf6;
   --rz-bg-3: #f1ead6;
   --rz-text: #2f3527;
-  --rz-text-2: #5f6a55;
-  --rz-text-3: #97a18a;
+  --rz-text-2: #47523e;
+  --rz-text-3: #66735a;
   --rz-border: #e3dcc6;
   --rz-border-2: #cfc5a6;
   --rz-accent: #4c7036;
@@ -387,15 +387,14 @@ body {
   --rz-related-bg: #f5efdd;
   --rz-code-bg: #f1ead6;
   --rz-code-text: #2f3527;
-  --rz-washi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.45 0 0 0 0 0.42 0 0 0 0 0.28 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 .theme-rhizoroji.dark {
   --rz-bg: #1a2016;
   --rz-bg-2: #232b1d;
   --rz-bg-3: #2c3624;
   --rz-text: #ece7d8;
-  --rz-text-2: #b9c2a8;
-  --rz-text-3: #84916f;
+  --rz-text-2: #ccd5bc;
+  --rz-text-3: #a8b694;
   --rz-border: #39442d;
   --rz-border-2: #4c5a3a;
   --rz-accent: #96c188;
@@ -405,12 +404,10 @@ body {
   --rz-related-bg: #20291a;
   --rz-code-bg: #2c3624;
   --rz-code-text: #ece7d8;
-  --rz-washi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.85 0 0 0 0 0.88 0 0 0 0 0.7 0 0 0 0.04 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 .theme-rhizoroji body,
 .theme-rhizoroji .app-root {
   background-color: var(--rz-bg);
-  background-image: var(--rz-washi);
   color: var(--rz-text);
 }
 .theme-rhizoroji ::-webkit-scrollbar-thumb { background: var(--rz-border-2); }
@@ -432,7 +429,6 @@ body {
 .theme-rhizoroji .editor-root,
 .theme-rhizoroji .grid-view {
   background-color: transparent;
-  background-image: var(--rz-washi);
 }
 .theme-rhizoroji .border-gray-200,
 .theme-rhizoroji .border-gray-300,
