@@ -999,11 +999,12 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
             { key: 'Alt-ArrowDown', run: moveBlock(1) },
             { key: 'Ctrl-ArrowLeft', run: foldParent },
             { key: 'Ctrl-.', run: toggleFold },
-            { key: 'Ctrl-Enter', run: (view) => {
+            { key: 'Ctrl-Enter', run: completeTaskLine },
+            { key: 'Alt-Enter', run: (view) => {
                 const pos = view.state.selection.main.head;
                 const line = view.state.doc.lineAt(pos);
                 const link = linkAtCursor(line.text, pos - line.from);
-                if (!link) return completeTaskLine(view);
+                if (!link) return false;
                 if (link.kind === 'wiki') {
                   propsRef.current.onLinkClick(link.title);
                 } else {
