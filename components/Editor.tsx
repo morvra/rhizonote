@@ -18,6 +18,7 @@ function cachedExtractLinks(note: Note, content: string): string[] {
   return links;
 }
 import { extractLinks, renderMarkdown } from '../utils/markdown';
+import { getLinkIndex } from '../utils/linkIndex';
 import { sanitizeNoteHtml } from '../utils/sanitize';
 import { getEditorSession, saveEditorSessionScroll } from '../utils/editorSession';
 import { Edit3, Eye, ExternalLink, RefreshCw, Bold, Italic, Strikethrough, Code, Link as LinkIcon, FilePlus, Link2, Info, AlertTriangle, Merge, Globe, Lock, MoreVertical, Trash2, Folder as FolderIcon, FolderOpen, ChevronDown, ArrowDownLeft, ArrowLeftRight, Bookmark, Search } from 'lucide-react';
@@ -543,16 +544,11 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
       const currentTitle = analysisTitle;
       const currentId = note.id;
       
-      // OPTIMIZATION: Build a map of noteID -> links array ONCE for this calculation cycle
-      const noteLinksMap = new Map<string, string[]>();
-      activeAllNotes.forEach(n => {
-          // For the current note, use the debounced content instead of the stale content in allNotes
-          const content = n.id === currentId ? analysisContent : n.content;
-          noteLinksMap.set(n.id, cachedExtractLinks(n, content));
-      });
-
-      const getLinksFromMap = (n: Note) => noteLinksMap.get(n.id) || [];
-      const noteByTitle = new Map(activeAllNotes.map(n => [n.title, n]));
+      const index = getLinkIndex(allNotes, currentId, analysisContent);
+      const getLinksFromMap = (n: Note) => index.linksById.get(n.id) || [];
+      const noteByTitle = index.noteByTitle;
+      const backlinkNotesFor = (title: string) => (index.backlinkIdsByTitle.get(title) || [])
+          .map(id => index.noteById.get(id)).filter((n): n is Note => !!n);
 
       // 1. Outgoing (using the debounced content of current note)
       const rawLinks = getLinksFromMap({ ...note, id: currentId, content: analysisContent } as Note);
@@ -589,9 +585,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
       });
 
       // 2. Backlinks (using pre-calculated map)
-      const backlinkAll = activeAllNotes.filter(n =>
-          n.id !== currentId && getLinksFromMap(n).includes(currentTitle)
-      );
+      const backlinkAll = backlinkNotesFor(currentTitle).filter(n => n.id !== currentId);
       const backlinkTitles = new Set(backlinkAll.map(n => n.title));
       const backlinkNotes = backlinkAll
           .filter(n => !seenIds.has(n.id)) // 既にOutgoingにあるものは相互としてそちらで出す
@@ -616,10 +610,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
 
           if (neighbor.isGhost) {
               // Ghostの場合
-              const siblings = activeAllNotes.filter(n => {
-                  if (n.id === currentId) return false;
-                  return getLinksFromMap(n).includes(neighbor.title);
-              });
+              const siblings = backlinkNotesFor(neighbor.title).filter(n => n.id !== currentId);
               relatedNotes.push(...siblings);
 
           } else {
@@ -639,12 +630,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
               });
 
               // パターン2: C -> Neighbor
-              const incoming = activeAllNotes.filter(n => {
-                  if (n.id === currentId) return false;
-                  if (n.id === neighbor.id) return false;
-                  // Use cached links map
-                  return getLinksFromMap(n).includes(neighbor.title);
-              });
+              const incoming = backlinkNotesFor(neighbor.title).filter(n => n.id !== currentId && n.id !== neighbor.id);
               relatedNotes.push(...incoming);
           }
 

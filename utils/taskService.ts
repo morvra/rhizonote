@@ -31,7 +31,15 @@ const extractTasks = (note: Note): TaskItem[] => {
 /**
  * ノートのコンテンツからタスクを抽出し、DBのtasksテーブルを更新する
  */
+const taskSignatureCache = new Map<string, string>();
+
 export const updateTasksForNote = async (note: Note) => {
+  // Skip the DB rewrite when the task lines themselves are unchanged
+  // (most edits touch prose, not checkboxes).
+  const signature = note.deletedAt ? 'deleted'
+    : note.content.split('\n').filter(l => /^\s*-\s\[[ x]\]\s/.test(l)).join('\n');
+  if (taskSignatureCache.get(note.id) === signature) return;
+  taskSignatureCache.set(note.id, signature);
   // ゴミ箱にあるノートのタスクは削除する
   if (note.deletedAt) {
     await db.tasks.where('noteId').equals(note.id).delete();
