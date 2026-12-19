@@ -53,6 +53,7 @@ import {
 import { Note } from '../types';
 import WikiLinkPopup from './WikiLinkPopup';
 import { cycleListMarker, headingLevel, toggleTaskCheckbox, cycleLinesMarker, mergeLines, imageOnlyLine, isCodeFence, tokenizeLine } from '../utils/editorTokens';
+import { linkAtCursor } from '../utils/linkAtCursor';
 import {
   getEditorSession,
   registerEditorMount,
@@ -998,7 +999,22 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
             { key: 'Alt-ArrowDown', run: moveBlock(1) },
             { key: 'Ctrl-ArrowLeft', run: foldParent },
             { key: 'Ctrl-.', run: toggleFold },
-            { key: 'Ctrl-Enter', run: completeTaskLine },
+            { key: 'Ctrl-Enter', run: (view) => {
+                const pos = view.state.selection.main.head;
+                const line = view.state.doc.lineAt(pos);
+                const link = linkAtCursor(line.text, pos - line.from);
+                if (!link) return completeTaskLine(view);
+                if (link.kind === 'wiki') {
+                  propsRef.current.onLinkClick(link.title);
+                } else {
+                  const hashRoute = link.url.startsWith('#/')
+                    ? link.url
+                    : link.url.match(/\/rhizonote\/(#\/.*)$/)?.[1];
+                  if (hashRoute) window.location.hash = hashRoute;
+                  else window.open(link.url, '_blank');
+                }
+                return true;
+              } },
             { key: 'Ctrl-m', run: mergeSelectedLines },
             { key: 'Mod-ArrowDown', run: moveLineDown },
             { key: 'Tab', run: indentMore, shift: indentLess },
