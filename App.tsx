@@ -728,7 +728,8 @@ export default function App() {
               deletedPaths, 
               pendingRenames,
               unsyncedNoteIds.current,
-              showPublishFeature
+              showPublishFeature,
+              (() => { try { return JSON.parse(localStorage.getItem('rhizonote_sync_base') || '{}'); } catch { return {}; } })()
           );
           
           if (data) {
@@ -741,6 +742,7 @@ export default function App() {
               setDeletedPaths([]);
               setPendingRenames([]);
               
+              try { localStorage.setItem('rhizonote_sync_base', JSON.stringify(data.syncBase)); } catch { /* quota: base is an optimization */ }
               clearUnsyncedIds();
               setSyncStatus('success');
               setSyncMessage(`Synced at ${new Date().toLocaleTimeString()}. ${data.syncLog.length} changes.`);

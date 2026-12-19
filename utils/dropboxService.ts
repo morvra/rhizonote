@@ -1,6 +1,10 @@
 import { Dropbox, DropboxAuth } from 'dropbox';
 import { Note, Folder } from '../types';
 import { emptySide } from './syncMerge';
+import { mergeLines } from './mergeLines';
+
+export interface SyncBaseEntry { rev: string; content: string; }
+export type SyncBase = Record<string, SyncBaseEntry>;
 
 const CLIENT_ID = '2reog117jgm9gmw';
 
@@ -28,6 +32,7 @@ export interface SyncData {
   version: number;
   timestamp: number;
   syncLog: string[]; // For UI feedback
+  syncBase: SyncBase;
 }
 
 export interface RenameOperation {
@@ -135,7 +140,8 @@ export const syncDropboxData = async (
     pathsToDelete: string[] = [],
     renames: RenameOperation[] = [],
     unsyncedNoteIds: Set<string> = new Set(),
-    showPublishFeature: boolean = false
+    showPublishFeature: boolean = false,
+    syncBase: SyncBase = {}
 ): Promise<SyncData> => {
   
   if (!auth.refreshToken && !auth.accessToken) {
@@ -279,7 +285,9 @@ export const syncDropboxData = async (
 
                 // ローカルに同じパスのノートがあり、かつローカルの方が新しい（または同じ）場合
                 // ※ Dropboxの時刻と数秒のズレを許容するために2秒のバッファを持たせる
-                if (localMatch && localMatch.content.trim() !== '' && localMatch.updatedAt >= (remoteTime - 2000)) {
+                const baseEntry = localMatch ? syncBase[localMatch.id] : undefined;
+                const revUnchanged = !!(baseEntry && entry.rev && baseEntry.rev === entry.rev);
+                if (localMatch && localMatch.content.trim() !== '' && (revUnchanged || (!baseEntry && localMatch.updatedAt >= (remoteTime - 2000)))) {
                     // ダウンロードをスキップし、既存のローカル情報を「リモート情報」として仮登録
                     // これにより Step 5 のマージロジックで「リモートにファイルが存在する」ことを認識させます
                     const noteId = localMatch.id;
@@ -406,6 +414,9 @@ export const syncDropboxData = async (
     const localNotesById = new Map<string, Note>();
     localNotes.forEach(note => localNotesById.set(note.id, note));
 
+    const revById = new Map<string, string>();
+    canonicalRemoteNotes.forEach((data, id) => { if (data.entry.rev) revById.set(id, data.entry.rev); });
+
     // Process each local note
     localNotes.forEach(localNote => {
         const remoteData = canonicalRemoteNotes.get(localNote.id);
@@ -436,6 +447,17 @@ export const syncDropboxData = async (
             const remoteTime = remoteNote.updatedAt;
             const timeDiff = Math.abs(localTime - remoteTime);
             
+            const baseEntry = syncBase[localNote.id];
+            const remoteAdvanced = !!(baseEntry && remoteEntry.rev && baseEntry.rev !== remoteEntry.rev);
+            if (hasUnsyncedChanges && remoteAdvanced && localNote.content.trim() !== '' && remoteNote.content.trim() !== '') {
+                const merged = mergeLines(baseEntry.content, localNote.content, remoteNote.content);
+                const mergedNote = { ...localNote, content: merged, updatedAt: Date.now() };
+                log.push(`Merged local and remote changes: ${localNote.title}`);
+                notesToUpload.push(mergedNote);
+                if (!pathsMatch) staleRemotePaths.push(actualRemotePath);
+                finalNotesMap.set(localNote.id, mergedNote);
+            } else if (false) {
+            } else {
             const empty = emptySide(localNote.content, remoteNote.content);
             if (empty === 'local') {
                 // Local body is empty, remote has content: keep remote.
@@ -479,6 +501,7 @@ export const syncDropboxData = async (
                 finalNotesMap.set(localNote.id, remoteNote);
             }
             
+            }
             // Mark as processed
             canonicalRemoteNotes.delete(localNote.id);
         }
@@ -568,6 +591,7 @@ export const syncDropboxData = async (
                 
                 // Update timestamp to match server
                 const serverTime = new Date(response.result.client_modified).getTime();
+                if ((response.result as any).rev) revById.set(note.id, (response.result as any).rev);
                 const targetNote = finalNotes.find(n => n.id === note.id);
                 if (targetNote) {
                     targetNote.updatedAt = serverTime;
@@ -604,12 +628,19 @@ export const syncDropboxData = async (
 
     // ==================== STEP 9: Return Final State ====================
     
+    const newSyncBase: SyncBase = {};
+    finalNotes.forEach(n => {
+        const rev = revById.get(n.id);
+        if (rev && !n.deletedAt) newSyncBase[n.id] = { rev, content: n.content };
+    });
+
     return {
         notes: finalNotes,
         folders: mergedFolders,
         version: 1,
         timestamp: Date.now(),
-        syncLog: log
+        syncLog: log,
+        syncBase: newSyncBase
     };
 
   } catch (error: any) {
