@@ -38,9 +38,9 @@ export function getLinkIndex(allNotes: Note[], currentId?: string, currentConten
       index.noteById.set(n.id, n);
       const links = extractLinks(n.id === currentId && currentContent !== undefined ? currentContent : n.content);
       index.linksById.set(n.id, links);
-      for (const title of links) {
+      for (const title of new Set(links)) {
         const arr = index.backlinkIdsByTitle.get(title) || [];
-        arr.push(n.id);
+        if (!arr.includes(n.id)) arr.push(n.id);
         index.backlinkIdsByTitle.set(title, arr);
       }
     }
