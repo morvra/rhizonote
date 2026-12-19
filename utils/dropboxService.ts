@@ -2,6 +2,8 @@ import { Dropbox, DropboxAuth } from 'dropbox';
 import { Note, Folder } from '../types';
 import { emptySide } from './syncMerge';
 import { mergeLines } from './mergeLines';
+import { getFolderPath, getNotePath, sanitizeFilename } from './paths';
+export { getFolderPath, getNotePath, sanitizeFilename };
 
 export interface SyncBaseEntry { rev: string; content: string; }
 export type SyncBase = Record<string, SyncBaseEntry>;
@@ -49,28 +51,6 @@ export interface DropboxAuthResult {
     }
 }
 
-// Helper: Sanitize filename to avoid invalid characters in Dropbox paths
-export const sanitizeFilename = (name: string) => {
-  return name.replace(/[/\\?%*:|"<>]/g, '-');
-};
-
-// Helper: Get full path for a folder
-export const getFolderPath = (folderId: string | null, folders: Folder[]): string => {
-    if (!folderId) return '';
-    const folder = folders.find(f => f.id === folderId);
-    if (!folder) return '';
-    const parentPath = getFolderPath(folder.parentId, folders);
-    return parentPath
-        ? `${parentPath}/${sanitizeFilename(folder.name)}`
-        : `/${sanitizeFilename(folder.name)}`;
-};
-
-// Helper: Generate full path for a note
-export const getNotePath = (noteTitle: string, folderId: string | null, folders: Folder[]) => {
-    const folderPath = getFolderPath(folderId, folders);
-    const safeTitle = sanitizeFilename(noteTitle) || 'Untitled';
-    return `${folderPath}/${safeTitle}.md`;
-};
 
 // Helper: Process requests in chunks to avoid hitting browser/API limits
 const chunkArray = <T>(array: T[], size: number): T[][] => {

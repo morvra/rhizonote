@@ -8,10 +8,10 @@ import { Note, Folder, SortField, SortDirection, Theme } from './types';
 import { INITIAL_NOTES, INITIAL_FOLDERS } from './constants';
 import { Columns, Minimize2, Menu, ChevronLeft, ChevronRight, X, Moon, Sun, Monitor, Type, PanelLeft, Calendar, Plus, Keyboard, CheckSquare, RefreshCw, LogOut, FileText, Clock, ArrowDownAz, ArrowUp, ArrowDown, Check, AlertCircle, Shuffle, Eye, Bookmark, Terminal, Download, Trash, FileJson, LayoutTemplate, Command, LayoutGrid, Globe, } from 'lucide-react';
 import { parseDailyTitle } from './utils/dailyNote';
-import { getDropboxAuthUrl, parseAuthTokenFromUrl, syncDropboxData, getNotePath, getFolderPath, RenameOperation, exchangeCodeForToken } from './utils/dropboxService';
+import { getNotePath, getFolderPath } from './utils/paths';
+import type { RenameOperation } from './utils/dropboxService';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
-import { exportNoteAsMarkdown, exportNoteAsHtml, exportAllAsZip } from './utils/exportService';
 import { updateTasksForNote, removeTasksForNote, reindexAllTasks } from './utils/taskService';
 import { FONT_OPTIONS, DEFAULT_FONT_ID, applyFont } from './utils/fonts';
 import { orderedNotes } from './utils/noteOrder';
@@ -609,6 +609,7 @@ export default function App() {
               setShowSettings(true);
               
               try {
+                  const { exchangeCodeForToken } = await import('./utils/dropboxService');
                   const data = await exchangeCodeForToken(code);
                   const { access_token, refresh_token } = data.result;
 
@@ -645,7 +646,7 @@ export default function App() {
               return;
           }
 
-          const legacyToken = parseAuthTokenFromUrl();
+          const legacyToken = (() => { const h = window.location.hash; if (!h) return null; return new URLSearchParams(h.substring(1)).get('access_token'); })();
           if (legacyToken) {
               setDropboxToken(legacyToken);
               localStorage.setItem(LS_KEY_DB_TOKEN, legacyToken);
@@ -666,6 +667,7 @@ export default function App() {
         if (parseRouteHash(window.location.hash)) {
             sessionStorage.setItem('rhizonote_return_hash', window.location.hash);
         }
+        const { getDropboxAuthUrl } = await import('./utils/dropboxService');
         const url = await getDropboxAuthUrl();
         window.location.href = url;
       } catch (e) {
@@ -721,6 +723,7 @@ export default function App() {
               refreshToken: dropboxRefreshToken
           };
 
+          const { syncDropboxData } = await import('./utils/dropboxService');
           const data = await syncDropboxData(
               auth, 
               currentNotes,
@@ -733,11 +736,24 @@ export default function App() {
           );
           
           if (data) {
-              await (db as any).transaction('rw', db.notes, db.folders, async () => {
-                  await db.notes.bulkPut(data.notes);
-                  await db.folders.bulkPut(data.folders);
+              const beforeById = new Map(currentNotes.map(n => [n.id, n]));
+              const changedNotes = data.notes.filter(n => {
+                  const before = beforeById.get(n.id);
+                  return !before || before.content !== n.content || before.title !== n.title
+                      || before.folderId !== n.folderId || before.updatedAt !== n.updatedAt
+                      || before.isBookmarked !== n.isBookmarked || before.isPublished !== n.isPublished
+                      || before.deletedAt !== n.deletedAt || before.bookmarkOrder !== n.bookmarkOrder;
               });
-              await reindexAllTasks(data.notes);
+              const beforeFolders = new Map(currentFolders.map(f => [f.id, f]));
+              const changedFolders = data.folders.filter(f => {
+                  const before = beforeFolders.get(f.id);
+                  return !before || before.name !== f.name || before.parentId !== f.parentId || before.deletedAt !== f.deletedAt;
+              });
+              await (db as any).transaction('rw', db.notes, db.folders, async () => {
+                  if (changedNotes.length) await db.notes.bulkPut(changedNotes);
+                  if (changedFolders.length) await db.folders.bulkPut(changedFolders);
+              });
+              for (const n of changedNotes) await updateTasksForNote(n);
               
               setDeletedPaths([]);
               setPendingRenames([]);
@@ -1793,7 +1809,7 @@ export default function App() {
             icon: <Download size={16}/>, 
             action: () => {
                 const current = notes.find(n => n.id === activeNoteId);
-                if (current) exportNoteAsMarkdown(current);
+                if (current) import('./utils/exportService').then(m => m.exportNoteAsMarkdown(current));
             }, 
             group: 'Export' 
         },
@@ -1803,7 +1819,7 @@ export default function App() {
             icon: <FileJson size={16}/>, 
             action: () => {
                 const current = notes.find(n => n.id === activeNoteId);
-                if (current) exportNoteAsHtml(current);
+                if (current) import('./utils/exportService').then(m => m.exportNoteAsHtml(current));
             }, 
             group: 'Export' 
         },
@@ -2519,7 +2535,7 @@ export default function App() {
                     </div>
                     <div className="bg-gray-100 dark:bg-slate-950 p-3 rounded-lg space-y-3">
                         <button 
-                            onClick={() => exportAllAsZip(notes, folders)}
+                            onClick={() => import('./utils/exportService').then(m => m.exportAllAsZip(notes, folders))}
                             className="w-full flex items-center justify-center gap-2 py-2 bg-white dark:bg-slate-800 border border-gray-300 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-md text-xs font-medium transition-colors"
                         >
                             <Download size={14} /> Export All Data (ZIP)
