@@ -7,6 +7,7 @@ export { getFolderPath, getNotePath, sanitizeFilename };
 
 export interface SyncBaseEntry { rev: string; content: string; }
 export type SyncBase = Record<string, SyncBaseEntry>;
+export interface SyncState { cursor: string | null; entries: Record<string, any>; }
 
 const CLIENT_ID = '2reog117jgm9gmw';
 
@@ -35,6 +36,7 @@ export interface SyncData {
   timestamp: number;
   syncLog: string[]; // For UI feedback
   syncBase: SyncBase;
+  syncState: SyncState;
 }
 
 export interface RenameOperation {
@@ -121,7 +123,8 @@ export const syncDropboxData = async (
     renames: RenameOperation[] = [],
     unsyncedNoteIds: Set<string> = new Set(),
     showPublishFeature: boolean = false,
-    syncBase: SyncBase = {}
+    syncBase: SyncBase = {},
+    syncState: SyncState = { cursor: null, entries: {} }
 ): Promise<SyncData> => {
   
   if (!auth.refreshToken && !auth.accessToken) {
@@ -182,19 +185,58 @@ export const syncDropboxData = async (
     }
 
     // ==================== STEP 1: Fetch Remote State ====================
+    // Delta fetch via cursor when we have one: only changed entries
+    // come back, applied onto the cached entry map. Any cursor error
+    // (expired/reset) falls back to a full listing.
     let entries: any[] = [];
-    let hasMore = true;
-    let cursor = null;
-
-    while (hasMore) {
-        const result: any = cursor 
-            ? await dbx.filesListFolderContinue({ cursor })
-            : await dbx.filesListFolder({ path: '', recursive: true });
-        
-        entries = [...entries, ...result.result.entries];
-        hasMore = result.result.has_more;
-        cursor = result.result.cursor;
+    let nextCursor: string | null = null;
+    const slim = (e: any) => ({
+        '.tag': e['.tag'], name: e.name, path_lower: e.path_lower,
+        path_display: e.path_display, rev: e.rev, client_modified: e.client_modified,
+    });
+    const fullList = async () => {
+        let all: any[] = [];
+        let hasMore = true;
+        let cursor: string | null = null;
+        while (hasMore) {
+            const result: any = cursor
+                ? await dbx.filesListFolderContinue({ cursor })
+                : await dbx.filesListFolder({ path: '', recursive: true });
+            all = [...all, ...result.result.entries];
+            hasMore = result.result.has_more;
+            cursor = result.result.cursor;
+        }
+        nextCursor = cursor;
+        return all;
+    };
+    if (syncState.cursor && Object.keys(syncState.entries).length > 0) {
+        try {
+            const map = new Map(Object.entries(syncState.entries));
+            let hasMore = true;
+            let cursor: string | null = syncState.cursor;
+            while (hasMore) {
+                const result: any = await dbx.filesListFolderContinue({ cursor: cursor! });
+                for (const e of result.result.entries) {
+                    if (e['.tag'] === 'deleted') map.delete(e.path_lower);
+                    else map.set(e.path_lower, slim(e));
+                }
+                hasMore = result.result.has_more;
+                cursor = result.result.cursor;
+            }
+            nextCursor = cursor;
+            entries = [...map.values()];
+            log.push('Delta sync');
+        } catch {
+            entries = await fullList();
+            log.push('Full sync (cursor reset)');
+        }
+    } else {
+        entries = await fullList();
     }
+    const nextSyncState: SyncState = {
+        cursor: nextCursor,
+        entries: Object.fromEntries(entries.map(e => [e.path_lower, slim(e)])),
+    };
 
     const remoteFileEntries = entries.filter(e => e['.tag'] === 'file' && e.name.endsWith('.md'));
     const remoteFolderEntries = entries.filter(e => e['.tag'] === 'folder');
@@ -620,7 +662,8 @@ export const syncDropboxData = async (
         version: 1,
         timestamp: Date.now(),
         syncLog: log,
-        syncBase: newSyncBase
+        syncBase: newSyncBase,
+        syncState: nextSyncState
     };
 
   } catch (error: any) {

@@ -732,7 +732,8 @@ export default function App() {
               pendingRenames,
               unsyncedNoteIds.current,
               showPublishFeature,
-              (() => { try { return JSON.parse(localStorage.getItem('rhizonote_sync_base') || '{}'); } catch { return {}; } })()
+              (() => { try { return JSON.parse(localStorage.getItem('rhizonote_sync_base') || '{}'); } catch { return {}; } })(),
+              (() => { try { return JSON.parse(localStorage.getItem('rhizonote_sync_state') || '{"cursor":null,"entries":{}}'); } catch { return { cursor: null, entries: {} }; } })()
           );
           
           if (data) {
@@ -759,6 +760,7 @@ export default function App() {
               setPendingRenames([]);
               
               try { localStorage.setItem('rhizonote_sync_base', JSON.stringify(data.syncBase)); } catch { /* quota: base is an optimization */ }
+              try { localStorage.setItem('rhizonote_sync_state', JSON.stringify(data.syncState)); } catch { /* quota */ }
               clearUnsyncedIds();
               setSyncStatus('success');
               setSyncMessage(`Synced at ${new Date().toLocaleTimeString()}. ${data.syncLog.length} changes.`);
@@ -826,6 +828,13 @@ export default function App() {
           syncIfNeeded(false);
       }, 5 * 60 * 1000);
 
+      // Sync 30s after editing stops (typing keeps pushing it back).
+      const idleIntervalId = window.setInterval(() => {
+          if (unsyncedNoteIds.current.size > 0 && Date.now() - lastEditTimeRef.current >= 30 * 1000) {
+              syncIfNeeded(true);
+          }
+      }, 5000);
+
       document.addEventListener('visibilitychange', handleVisibilityChange);
       window.addEventListener('focus', handleWindowFocus);
       window.addEventListener('blur', handleWindowBlur);
@@ -836,6 +845,7 @@ export default function App() {
 
       return () => {
           if (intervalId) clearInterval(intervalId);
+          clearInterval(idleIntervalId);
           clearTimeout(initialSyncTimeout);
           document.removeEventListener('visibilitychange', handleVisibilityChange);
           window.removeEventListener('focus', handleWindowFocus);
