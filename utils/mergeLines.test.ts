@@ -19,3 +19,15 @@ describe('mergeLines', () => {
     expect(mergeLines('a\nb\n', 'a\n', 'a\nb\n')).toBe('a\n');
   });
 });
+
+describe('mergeLines position preserving', () => {
+  it('filled template fields stay in place', () => {
+    const base = '## 生活記録\n\n天気: \n体調: \n\n## メモ\n';
+    const local = '## 生活記録\n\n天気: 雨\n体調: 5\n\n## メモ\n';
+    const remote = '見出し\n## 生活記録\n\n天気: \n体調: \n\n## メモ\n- 追記\n';
+    const merged = mergeLines(base, local, remote);
+    expect(merged.indexOf('天気: 雨')).toBeLessThan(merged.indexOf('## メモ'));
+    expect(merged).toContain('見出し');
+    expect(merged).toContain('- 追記');
+  });
+});
