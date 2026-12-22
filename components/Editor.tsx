@@ -67,6 +67,7 @@ interface EditorProps {
   onDeleteNote?: (id: string) => void;
   onToggleBookmark?: (id: string) => void;
   suppressAutoFocus?: boolean;
+  onOutlineJump?: (line: number) => boolean;
 }
 
 // Helper to format date
@@ -150,7 +151,7 @@ const NoteCard: React.FC<NoteCardProps> = ({ note, onLinkClick, direction = null
 };
 
 
-const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLinkClick, onRefactorLinks, onCreateNoteWithContent, onMergeNotes, fontSize, isActive = true, highlightedLine, searchQuery, showPublishFeature = false, mode, onModeChange, focusRequest, publishSiteUrl, onDeleteNote, onToggleBookmark, suppressAutoFocus }) => {
+const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLinkClick, onRefactorLinks, onCreateNoteWithContent, onMergeNotes, fontSize, isActive = true, highlightedLine, searchQuery, showPublishFeature = false, mode, onModeChange, focusRequest, publishSiteUrl, onDeleteNote, onToggleBookmark, suppressAutoFocus, onOutlineJump }) => {
   const cmRef = useRef<CodeMirrorEditorHandle>(null);
   const editorRootRef = useRef<HTMLDivElement>(null);
   const pendingNoteSearchRef = useRef<boolean | null>(null);
@@ -1340,7 +1341,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                 collapsed={outlineCollapsed}
                 setCollapsed={setOutlineCollapsed}
                 dragRef={outlineDragRef}
-                onJump={(line) => { setMode('edit'); setTimeout(() => cmRef.current?.jumpToLine?.(line), 80); }}
+                onJump={(line) => { if (onOutlineJump?.(line)) return; setMode('edit'); setTimeout(() => cmRef.current?.jumpToLine?.(line), 80); }}
                 onMove={(from, target, delta) => {
                     const next = moveOutlineBlock(displayContent, from, target, delta);
                     if (next !== displayContent) { updateContent(next); }
@@ -1441,6 +1442,7 @@ function OutlineView({ content, collapsed, setCollapsed, dragRef, onJump, onMove
   onMove: (from: number, target: number, depthDelta: number) => void;
 }) {
   const items = parseOutline(content);
+  const [dropHint, setDropHint] = React.useState<{ line: number; after: boolean; depthDelta: number } | null>(null);
   // Initial state: list items with children start collapsed (first
   // level only); headings start open.
   const collapsedSet = collapsed ?? new Set(items.filter(i => i.kind === 'list' && i.hasChildren).map(i => i.line));
@@ -1455,14 +1457,29 @@ function OutlineView({ content, collapsed, setCollapsed, dragRef, onJump, onMove
     <div className="w-full flex-1 min-h-[200px] px-4 py-3 overflow-y-auto">
       {visible.length === 0 && <div className="text-slate-400 text-sm px-2">見出しもリストもありません</div>}
       {visible.map(item => (
+        <React.Fragment key={item.line}>
+        {dropHint?.line === item.line && !dropHint.after && (
+          <div className="h-0.5 bg-emerald-500 rounded" style={{ marginLeft: `${Math.max(0, (item.kind === 'heading' ? item.level - 1 : item.level + 1) + dropHint.depthDelta) * 18}px` }} />
+        )}
         <div
-          key={item.line}
           draggable
           onDragStart={(e) => { dragRef.current = { line: item.line, startX: e.clientX }; }}
-          onDragOver={(e) => e.preventDefault()}
+          onDragOver={(e) => {
+            e.preventDefault();
+            const drag = dragRef.current;
+            if (!drag) return;
+            const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+            setDropHint({
+              line: item.line,
+              after: e.clientY > rect.top + rect.height / 2,
+              depthDelta: Math.round((e.clientX - drag.startX) / 24),
+            });
+          }}
+          onDragEnd={() => setDropHint(null)}
           onDrop={(e) => {
             e.preventDefault();
             const drag = dragRef.current;
+            setDropHint(null);
             if (!drag) return;
             const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
             const after = e.clientY > rect.top + rect.height / 2;
@@ -1485,7 +1502,18 @@ function OutlineView({ content, collapsed, setCollapsed, dragRef, onJump, onMove
           <span className={`truncate ${item.kind === 'heading' ? 'font-bold text-slate-800 dark:text-slate-100' : 'text-slate-600 dark:text-slate-300'}`}>
             {item.kind === 'heading' ? '#'.repeat(item.level) + ' ' : '- '}{item.text}
           </span>
+          {dropHint?.line === item.line && dropHint.depthDelta !== 0 && (
+            <span className="ml-2 text-xs text-emerald-600 dark:text-emerald-400 shrink-0">
+              {item.kind === 'heading'
+                ? '#'.repeat(Math.max(1, Math.min(6, item.level + dropHint.depthDelta)))
+                : `階層${dropHint.depthDelta > 0 ? '+' : ''}${dropHint.depthDelta}`}
+            </span>
+          )}
         </div>
+        {dropHint?.line === item.line && dropHint.after && (
+          <div className="h-0.5 bg-emerald-500 rounded" style={{ marginLeft: `${Math.max(0, (item.kind === 'heading' ? item.level - 1 : item.level + 1) + dropHint.depthDelta) * 18}px` }} />
+        )}
+        </React.Fragment>
       ))}
     </div>
   );

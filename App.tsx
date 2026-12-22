@@ -1931,6 +1931,15 @@ export default function App() {
                     return next;
                 })}
                 focusRequest={focusRequest}
+                onOutlineJump={(line) => {
+                    const other = paneIndex === 0 ? 1 : 0;
+                    if (panes[other] !== note.id) return false;
+                    setPaneModes(prev => { const next = [...prev]; next[other] = 'edit'; return next; });
+                    setActivePaneIndex(other);
+                    setHighlightedLine(null);
+                    setTimeout(() => setHighlightedLine({ noteId: note.id, lineIndex: line }), 60);
+                    return true;
+                }}
                 publishSiteUrl={publishSiteUrl}
                 onDeleteNote={handleDeleteNote}
                 onToggleBookmark={handleToggleBookmark}

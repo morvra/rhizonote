@@ -45,6 +45,14 @@ export function moveOutlineBlock(content: string, fromLine: number, targetLine: 
   if (!item) return content;
   if (targetLine >= item.line && targetLine < item.endLine) return content;
   let block = lines.slice(item.line, item.endLine);
+  if (item.kind === 'heading' && depthDelta !== 0) {
+    block = block.map(l => {
+      const m = l.match(/^(#{1,6})(\s+.*)/);
+      if (!m) return l;
+      const level = Math.max(1, Math.min(6, m[1].length + depthDelta));
+      return '#'.repeat(level) + m[2];
+    });
+  }
   if (item.kind === 'list' && depthDelta !== 0) {
     const shift = depthDelta * 2;
     block = block.map(l => {
