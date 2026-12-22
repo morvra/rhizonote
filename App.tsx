@@ -1640,39 +1640,26 @@ export default function App() {
     const target = e.target as HTMLElement;
     const cm = target.closest('.cm-editor');
     const editing = target.closest('input, textarea, select') || (cm && !cm.classList.contains('cm-keyboard-closed'));
-    swipeRef.current = (!editing && e.touches[0].clientX >= 40 && e.touches[0].clientX <= window.innerWidth - 40 && panes[activePaneIndex] && panes[activePaneIndex] !== VIEW_GRID)
+    swipeRef.current = (!editing && e.touches[0].clientX >= 40 && e.touches[0].clientX <= window.innerWidth - 40)
       ? { x: e.touches[0].clientX, y: e.touches[0].clientY, cancelled: false }
       : null;
   };
 
-  const SWIPE_THRESHOLD = 80;
   const handleTouchMove = (e: React.TouchEvent) => {
-    if (touchStartRef.current && window.innerWidth < 768) {
-      const startX = touchStartRef.current.x;
-      const dx = e.touches[0].clientX - startX;
-      const dy = Math.abs(e.touches[0].clientY - touchStartRef.current.y);
-      if (dy < 60) {
-        if (startX < 40 && dx > 0) setEdgeDrag({ side: 'left', offset: Math.min(0, dx - sidebarWidth) });
-        else if (mobileMenuOpen && dx < 0) setEdgeDrag({ side: 'left', offset: Math.max(-sidebarWidth, dx) });
-        else if (startX > window.innerWidth - 40 && dx < 0) setEdgeDrag({ side: 'right', offset: Math.max(0, rightSidebar.width + dx) });
-        else if (rightSidebar.open && dx > 0) setEdgeDrag({ side: 'right', offset: Math.min(rightSidebar.width, dx) });
-      }
-    }
     const swipe = swipeRef.current;
-    if (!swipe || swipe.cancelled || e.touches.length !== 1) return;
+    if (!swipe || swipe.cancelled || e.touches.length !== 1 || window.innerWidth >= 768) return;
     const dx = e.touches[0].clientX - swipe.x;
-    const dy = e.touches[0].clientY - swipe.y;
-    if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 24) {
-      swipe.cancelled = true;
-      setSwipeHint(null);
-      return;
-    }
-    if (Math.abs(dx) >= SWIPE_THRESHOLD) {
-      const dir = dx < 0 ? 1 : -1;
-      const next = neighborNote(dir as 1 | -1);
-      setSwipeHint(next ? { dir: dir as 1 | -1, title: next.title || 'Untitled' } : null);
+    const dy = Math.abs(e.touches[0].clientY - swipe.y);
+    if (dy > Math.abs(dx) && dy > 24) { swipe.cancelled = true; setEdgeDrag(null); return; }
+    if (Math.abs(dx) < 12) return;
+    if (mobileMenuOpen) {
+      if (dx < 0) setEdgeDrag({ side: 'left', offset: Math.max(-sidebarWidth, dx) });
+    } else if (rightSidebar.open) {
+      if (dx > 0) setEdgeDrag({ side: 'right', offset: Math.min(rightSidebar.width, dx) });
+    } else if (dx > 0) {
+      setEdgeDrag({ side: 'left', offset: Math.min(0, dx - sidebarWidth) });
     } else {
-      setSwipeHint(null);
+      setEdgeDrag({ side: 'right', offset: Math.max(0, rightSidebar.width + dx) });
     }
   };
 
@@ -1682,21 +1669,13 @@ export default function App() {
       const touchEndY = e.changedTouches[0].clientY;
       const deltaX = touchEndX - touchStartRef.current.x;
       const deltaY = Math.abs(touchEndY - touchStartRef.current.y);
-      if (touchStartRef.current.x < 40 && deltaX > 50 && deltaY < 50) {
-          setMobileMenuOpen(true);
-      }
-      if (touchStartRef.current.x > window.innerWidth - 40 && deltaX < -50 && deltaY < 50) {
-          setRightSidebar(prev => ({ ...prev, open: true }));
-      }
       if (edgeDrag) {
         if (edgeDrag.side === 'left') setMobileMenuOpen(edgeDrag.offset > -sidebarWidth / 2);
         else setRightSidebar(prev => ({ ...prev, open: edgeDrag.offset < prev.width / 2 }));
         setEdgeDrag(null);
       }
       touchStartRef.current = null;
-      if (swipeHint) flipNote(swipeHint.dir);
       swipeRef.current = null;
-      setSwipeHint(null);
   };
 
   const shortcutHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
