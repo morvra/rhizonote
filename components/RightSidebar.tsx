@@ -66,7 +66,7 @@ export default function RightSidebar(props: Props) {
       style={{ width: `min(${settings.width}px, 85vw)`, ...(props.dragOffset !== null && props.dragOffset !== undefined ? { transform: `translateX(${props.dragOffset}px)`, transition: 'none' } : {}) }}>
       <div className="absolute left-0 top-0 bottom-0 w-1 cursor-col-resize hover:bg-emerald-500/50 z-10"
         onMouseDown={(e) => { dragRef.current = { kind: 'width', start: e.clientX, value: settings.width }; }} />
-      <div className="flex items-center justify-between px-3 py-2 border-b border-gray-200 dark:border-slate-800">
+      <div className="flex items-center justify-between px-3 h-[49px] shrink-0 border-b border-gray-200 dark:border-slate-800">
         <span />
         <button className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200" onClick={() => setShowSettings(!showSettings)} title="表示設定">
           <Settings2 size={16} />
@@ -92,7 +92,7 @@ export default function RightSidebar(props: Props) {
         </div>
       )}
       <div className="flex-1 flex flex-col min-h-0">
-        <div className="overflow-y-auto min-h-0" style={{ flex: settings.bottom === 'none' ? 1 : settings.splitRatio }}>
+        <div className="overflow-y-auto min-h-0 h-full" style={{ flex: settings.bottom === 'none' ? 1 : settings.splitRatio }}>
           {renderPart(settings.top)}
         </div>
         {settings.bottom !== 'none' && (
@@ -130,13 +130,13 @@ function CalendarPart({ dailyTitles, onOpenDaily, activeNote }: Props) {
   const days = new Date(year, month + 1, 0).getDate();
   const fmt = (d: number) => `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
   return (
-    <div>
-      <div className="flex items-center justify-between px-3 pt-3">
+    <div className="h-full flex flex-col">
+      <div className="flex items-center justify-between px-3 pt-2 shrink-0">
         <button className="p-1 text-slate-400" onClick={() => setCursor(new Date(year, month - 1, 1))}><ChevronLeft size={16} /></button>
         <span className="text-sm font-bold">{year}年{month + 1}月</span>
         <button className="p-1 text-slate-400" onClick={() => setCursor(new Date(year, month + 1, 1))}><ChevronRight size={16} /></button>
       </div>
-      <div className="grid grid-cols-7 px-2 pb-3 text-center" style={{ fontSize: 'clamp(12px, 4.5cqw, 16px)' }}>
+      <div className="grid grid-cols-7 px-2 pb-2 text-center flex-1 min-h-0" style={{ fontSize: 'clamp(12px, 4.5cqw, 16px)', gridTemplateRows: 'auto repeat(6, minmax(0, 1fr))' }}>
         {['日', '月', '火', '水', '木', '金', '土'].map(d => <div key={d} className="py-1 text-xs text-slate-400">{d}</div>)}
         {Array.from({ length: firstDay }).map((_, i) => <div key={`e${i}`} />)}
         {Array.from({ length: days }).map((_, i) => {
@@ -146,7 +146,7 @@ function CalendarPart({ dailyTitles, onOpenDaily, activeNote }: Props) {
           const isToday = title === fmt(now.getDate()) && month === now.getMonth() && year === now.getFullYear();
           return (
             <button key={d} onClick={() => onOpenDaily(new Date(year, month, d))}
-              className={`aspect-square flex items-center justify-center rounded relative ${activeNote?.title === title ? 'bg-emerald-100 dark:bg-emerald-900/40 font-bold' : 'hover:bg-gray-100 dark:hover:bg-slate-800'} ${isToday ? 'text-emerald-600 dark:text-emerald-400 font-bold' : ''}`}>
+              className={`flex items-center justify-center rounded relative min-h-0 ${activeNote?.title === title ? 'bg-emerald-100 dark:bg-emerald-900/40 font-bold' : 'hover:bg-gray-100 dark:hover:bg-slate-800'} ${isToday ? 'text-emerald-600 dark:text-emerald-400 font-bold' : ''}`}>
               {d}
               {has && <span className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-emerald-500" />}
             </button>

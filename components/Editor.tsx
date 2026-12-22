@@ -1368,7 +1368,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                     {networkData.direct.length > 0 && (
                         <div className="mb-6">
                             <h3 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-3">Direct References ({networkData.direct.length})</h3>
-                            <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(max(140px, calc((100% - 36px) / 4)), 1fr))' }}>
+                            <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(max(130px, calc((100% - 60px) / 4)), 1fr))' }}>
                                 {networkData.direct.map(({ note: n, direction }) => (
                                     <NoteCard
                                         key={n.id}
@@ -1396,7 +1396,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                                             <Link2 size={14} className="text-indigo-400 dark:text-indigo-500" />
                                             {hubTitle}
                                         </div>
-                                        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(max(140px, calc((100% - 36px) / 4)), 1fr))' }}>
+                                        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(max(130px, calc((100% - 60px) / 4)), 1fr))' }}>
                                             {(expandedHubs.has(hubTitle) ? connectedNotes : connectedNotes.slice(0, (isLgScreen ? 4 : 2) * 3)).map(n => (
                                                 <NoteCard 
                                                     key={n.id} 
@@ -1465,7 +1465,7 @@ export function OutlineView({ content, collapsed, setCollapsed, dragRef, onJump,
     setCollapsed(next);
   };
   return (
-    <div ref={containerRef} className="w-full flex-1 min-h-[200px] px-4 py-3 overflow-y-auto">
+    <div ref={containerRef} className="w-full flex-1 min-h-[200px] px-1 py-2 overflow-y-auto">
       {visible.length === 0 && <div className="text-slate-400 text-sm px-2">見出しもリストもありません</div>}
       {visible.map(item => (
         <React.Fragment key={item.line}>
@@ -1499,7 +1499,7 @@ export function OutlineView({ content, collapsed, setCollapsed, dragRef, onJump,
             dragRef.current = null;
           }}
           className="flex items-center gap-1 py-1 px-2 rounded hover:bg-gray-100 dark:hover:bg-slate-800 cursor-pointer select-none"
-          style={{ marginLeft: `${(item.kind === 'heading' ? (item.level - 1) : item.level + 1) * 18}px` }}
+          style={{ marginLeft: `${(item.kind === 'heading' ? (item.level - 1) : item.level) * 14}px` }}
           onClick={() => onJump(item.line)}
         >
           {item.hasChildren ? (

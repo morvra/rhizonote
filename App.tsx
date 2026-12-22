@@ -2191,7 +2191,7 @@ export default function App() {
                 </button>
                 <button
                     onClick={() => setRightSidebar(prev => ({ ...prev, open: !prev.open }))}
-                    className={`p-1 rounded transition-colors hover:bg-gray-200 dark:hover:bg-slate-700 ${rightSidebar.open ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}`}
+                    className={`p-1 rounded transition-colors hover:bg-gray-200 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white`}
                     title="Right Sidebar (Ctrl+Shift+R)"
                 >
                     <PanelRight size={16} />
