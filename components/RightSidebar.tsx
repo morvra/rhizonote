@@ -131,7 +131,7 @@ export default function RightSidebar(props: Props) {
 }
 
 function PartTitle({ children }: { children: React.ReactNode }) {
-  return <div className="px-3 pt-3 pb-1 text-xs font-bold text-slate-500 dark:text-slate-400">{children}</div>;
+  return <div className="px-3 pt-1 pb-1 text-xs font-bold text-slate-500 dark:text-slate-400">{children}</div>;
 }
 
 function CalendarPart({ dailyTitles, onOpenDaily, activeNote }: Props) {
@@ -221,7 +221,6 @@ function RelatedPart({ notes, activeNote, onOpenNote, onLinkTitle }: Props) {
     <button key={key} className="flex w-full items-baseline gap-2 text-left px-2 py-1 rounded hover:bg-gray-100 dark:hover:bg-slate-800"
       onClick={() => n.isGhost ? onLinkTitle(n.title) : onOpenNote(n.id)}>
       <span className={`text-sm truncate ${n.isGhost ? 'text-red-500' : 'font-medium'}`}>{n.title}</span>
-      {!n.isGhost && <span className="text-xs text-slate-400 truncate flex-1">{n.content.replace(/[#>*\[\]-]/g, '').replace(/\s+/g, ' ').slice(0, 60)}</span>}
     </button>
   );
   return (
@@ -232,7 +231,7 @@ function RelatedPart({ notes, activeNote, onOpenNote, onLinkTitle }: Props) {
       </div>
       {Object.entries(hubs).map(([hub, list]) => (
         <div key={hub}>
-          <div className="px-3 pt-2 pb-1 text-xs font-bold text-slate-400">via {hub} ({list.length})</div>
+          <button className="px-3 pt-2 pb-1 text-xs font-bold text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 text-left" onClick={() => onLinkTitle(hub)}>via {hub} ({list.length})</button>
           <div className="px-1 pb-2">{list.map(n => row(n, `${hub}-${n.id}`))}</div>
         </div>
       ))}
