@@ -71,7 +71,7 @@ export function moveOutlineBlock(content: string, fromLine: number, targetLine: 
 }
 
 // Renumber consecutive numbered-list items at each indent level,
-// keeping each group's starting number.
+// each group renumbered from 1.
 function renumberLists(lines: string[]): string[] {
   const counters = new Map<number, number>();
   return lines.map(line => {
@@ -82,7 +82,7 @@ function renumberLists(lines: string[]): string[] {
     }
     const indent = m[1].length;
     for (const key of [...counters.keys()]) if (key > indent) counters.delete(key);
-    const next = counters.has(indent) ? counters.get(indent)! + 1 : parseInt(m[2], 10);
+    const next = counters.has(indent) ? counters.get(indent)! + 1 : 1;
     counters.set(indent, next);
     return `${m[1]}${next}${m[3]}${m[4]}`;
   });
