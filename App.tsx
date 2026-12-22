@@ -1639,7 +1639,7 @@ export default function App() {
     const target = e.target as HTMLElement;
     const cm = target.closest('.cm-editor');
     const editing = target.closest('input, textarea, select') || (cm && !cm.classList.contains('cm-keyboard-closed'));
-    swipeRef.current = (!editing && e.touches[0].clientX >= 40 && panes[activePaneIndex] && panes[activePaneIndex] !== VIEW_GRID)
+    swipeRef.current = (!editing && e.touches[0].clientX >= 40 && e.touches[0].clientX <= window.innerWidth - 40 && panes[activePaneIndex] && panes[activePaneIndex] !== VIEW_GRID)
       ? { x: e.touches[0].clientX, y: e.touches[0].clientY, cancelled: false }
       : null;
   };
@@ -1672,6 +1672,9 @@ export default function App() {
       const deltaY = Math.abs(touchEndY - touchStartRef.current.y);
       if (touchStartRef.current.x < 40 && deltaX > 50 && deltaY < 50) {
           setMobileMenuOpen(true);
+      }
+      if (touchStartRef.current.x > window.innerWidth - 40 && deltaX < -50 && deltaY < 50) {
+          setRightSidebar(prev => ({ ...prev, open: true }));
       }
       touchStartRef.current = null;
       if (swipeHint) flipNote(swipeHint.dir);
@@ -2208,6 +2211,8 @@ export default function App() {
              </div>
           )}
           {rightSidebar.open && (
+            <>
+            <div className="md:hidden fixed inset-0 z-[75] bg-black/40" onClick={() => setRightSidebar(prev => ({ ...prev, open: false }))} />
             <RightSidebar
               settings={rightSidebar}
               onSettings={setRightSidebar}
@@ -2228,6 +2233,7 @@ export default function App() {
                 if (id) handleUpdateNote(id, { content });
               }}
             />
+            </>
           )}
         </div>
       </div>

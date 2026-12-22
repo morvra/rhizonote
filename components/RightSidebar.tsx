@@ -61,8 +61,8 @@ export default function RightSidebar(props: Props) {
   };
 
   return (
-    <div className="hidden md:flex flex-col shrink-0 border-l border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-950 relative"
-      style={{ width: settings.width }}>
+    <div className="flex flex-col shrink-0 border-l border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-950 relative max-md:fixed max-md:right-0 max-md:top-0 max-md:bottom-0 max-md:z-[80] max-md:shadow-2xl"
+      style={{ width: `min(${settings.width}px, 85vw)` }}>
       <div className="absolute left-0 top-0 bottom-0 w-1 cursor-col-resize hover:bg-emerald-500/50 z-10"
         onMouseDown={(e) => { dragRef.current = { kind: 'width', start: e.clientX, value: settings.width }; }} />
       <div className="flex items-center justify-between px-3 py-2 border-b border-gray-200 dark:border-slate-800">
