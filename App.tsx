@@ -2162,6 +2162,14 @@ export default function App() {
             
             <div className="flex items-center gap-2">
                 <button
+                    onClick={handleSync}
+                    disabled={!dropboxToken && !dropboxRefreshToken || syncStatus === 'syncing'}
+                    className={`md:hidden p-1 rounded transition-colors flex items-center justify-center ${syncStatus === 'error' ? 'text-red-500' : syncStatus === 'success' ? 'text-green-500' : 'text-slate-500 dark:text-slate-400'}`}
+                    title="Sync"
+                >
+                    {syncStatus === 'syncing' ? <RefreshCw size={18} className="animate-spin" /> : syncStatus === 'success' ? <Check size={18} /> : syncStatus === 'error' ? <AlertCircle size={18} /> : <RefreshCw size={18} />}
+                </button>
+                <button
                     onClick={toggleSplitView}
                     className="hidden md:block p-1 text-slate-500 dark:text-slate-400 hover:bg-gray-200 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white rounded transition-colors"
                     title={panes[1] !== null ? "Close Split Pane" : "Split Pane"}
