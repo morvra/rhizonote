@@ -102,7 +102,7 @@ const getMentionSnippet = (content: string, target: string) => {
     return match ? match[1].replace(/\[\[(.*?)\]\]/g, '$1') : null;
 };
 
-const NoteCard: React.FC<NoteCardProps> = ({ note, onLinkClick, direction = null, mentionTitle }) => {
+export const NoteCard: React.FC<NoteCardProps> = ({ note, onLinkClick, direction = null, mentionTitle }) => {
     const snippet = note.isGhost
         ? null
         : (mentionTitle ? getMentionSnippet(note.content, mentionTitle) : null)

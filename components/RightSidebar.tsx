@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Note } from '../types';
 import { db } from '../db';
 import { getLinkIndex } from '../utils/linkIndex';
-import { OutlineView } from './Editor';
+import { OutlineView, NoteCard } from './Editor';
 import { ChevronLeft, ChevronRight, Settings2 } from 'lucide-react';
 
 export type SidebarPart = 'calendar' | 'todo' | 'outline' | 'related' | 'none';
@@ -25,6 +25,7 @@ interface Props {
   onOpenNote: (id: string, line?: number) => void;
   onJumpLine: (line: number) => void;
   onMoveOutline: (content: string) => void;
+  dragOffset?: number | null;
 }
 
 const partLabels: Record<SidebarPart, string> = {
@@ -62,11 +63,11 @@ export default function RightSidebar(props: Props) {
 
   return (
     <div className="flex flex-col shrink-0 border-l border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-950 relative max-md:fixed max-md:right-0 max-md:top-0 max-md:bottom-0 max-md:z-[80] max-md:shadow-2xl"
-      style={{ width: `min(${settings.width}px, 85vw)` }}>
+      style={{ width: `min(${settings.width}px, 85vw)`, ...(props.dragOffset !== null && props.dragOffset !== undefined ? { transform: `translateX(${props.dragOffset}px)`, transition: 'none' } : {}) }}>
       <div className="absolute left-0 top-0 bottom-0 w-1 cursor-col-resize hover:bg-emerald-500/50 z-10"
         onMouseDown={(e) => { dragRef.current = { kind: 'width', start: e.clientX, value: settings.width }; }} />
       <div className="flex items-center justify-between px-3 py-2 border-b border-gray-200 dark:border-slate-800">
-        <span className="text-xs font-bold text-slate-500 dark:text-slate-400">サイドバー</span>
+        <span />
         <button className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200" onClick={() => setShowSettings(!showSettings)} title="表示設定">
           <Settings2 size={16} />
         </button>
@@ -135,7 +136,7 @@ function CalendarPart({ dailyTitles, onOpenDaily, activeNote }: Props) {
         <span className="text-sm font-bold">{year}年{month + 1}月</span>
         <button className="p-1 text-slate-400" onClick={() => setCursor(new Date(year, month + 1, 1))}><ChevronRight size={16} /></button>
       </div>
-      <div className="grid grid-cols-7 px-2 pb-3 text-center text-sm">
+      <div className="grid grid-cols-7 px-2 pb-3 text-center" style={{ fontSize: 'clamp(12px, 4.5cqw, 16px)' }}>
         {['日', '月', '火', '水', '木', '金', '土'].map(d => <div key={d} className="py-1 text-xs text-slate-400">{d}</div>)}
         {Array.from({ length: firstDay }).map((_, i) => <div key={`e${i}`} />)}
         {Array.from({ length: days }).map((_, i) => {
@@ -145,7 +146,7 @@ function CalendarPart({ dailyTitles, onOpenDaily, activeNote }: Props) {
           const isToday = title === fmt(now.getDate()) && month === now.getMonth() && year === now.getFullYear();
           return (
             <button key={d} onClick={() => onOpenDaily(new Date(year, month, d))}
-              className={`py-1 rounded relative ${activeNote?.title === title ? 'bg-emerald-100 dark:bg-emerald-900/40 font-bold' : 'hover:bg-gray-100 dark:hover:bg-slate-800'} ${isToday ? 'text-emerald-600 dark:text-emerald-400 font-bold' : ''}`}>
+              className={`aspect-square flex items-center justify-center rounded relative ${activeNote?.title === title ? 'bg-emerald-100 dark:bg-emerald-900/40 font-bold' : 'hover:bg-gray-100 dark:hover:bg-slate-800'} ${isToday ? 'text-emerald-600 dark:text-emerald-400 font-bold' : ''}`}>
               {d}
               {has && <span className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-emerald-500" />}
             </button>
@@ -213,13 +214,9 @@ function RelatedPart({ notes, activeNote, onOpenNote }: Props) {
   return (
     <div>
       <PartTitle>関連リンク ({all.length})</PartTitle>
-      <div className="px-3 pb-3 space-y-1">
+      <div className="px-3 pb-3 grid grid-cols-1 gap-3">
         {all.map(n => (
-          <button key={n.id} className="block w-full text-left py-1.5 px-2 rounded hover:bg-gray-100 dark:hover:bg-slate-800"
-            onClick={() => onOpenNote(n.id)}>
-            <span className="block text-sm font-medium truncate">{n.title}</span>
-            <span className="block text-xs text-slate-400 line-clamp-2">{n.content.replace(/[#>*\-\[\]]/g, '').slice(0, 80)}</span>
-          </button>
+          <NoteCard key={n.id} note={n} onLinkClick={() => onOpenNote(n.id)} />
         ))}
       </div>
     </div>

@@ -44,6 +44,7 @@ interface SidebarProps {
   onTitleClick?: () => void;
   onOpenGrid?: () => void;
   onOpenDaily?: () => void;
+  dragOffset?: number | null;
 }
 
 interface NoteItemProps {
@@ -704,8 +705,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   onPermanentDeleteFolder,
   onTitleClick,
   onOpenGrid,
-  onOpenDaily
-}) => {
+  onOpenDaily, dragOffset }) => {
   const [search, setSearch] = React.useState('');
   // Search runs on Enter (not while IME composition is confirming).
   const [committedSearch, setCommittedSearch] = React.useState('');
@@ -783,7 +783,8 @@ const Sidebar: React.FC<SidebarProps> = ({
           ${isOpen ? 'translate-x-0' : '-translate-x-full'}
           ${!isVisible ? 'md:!w-0 md:!min-w-0 md:overflow-hidden' : 'md:translate-x-0'}
         `}
-        style={{ width: width ? `${width}px` : undefined }} 
+        style={{ width: width ? `${width}px` : undefined,
+          ...(dragOffset !== null && dragOffset !== undefined ? { transform: `translateX(${dragOffset}px)`, transition: 'none' } : {}) }}
       >
         <div className={`flex flex-col h-full w-full ${!width ? 'w-64' : ''}`}> 
             <div className="p-4 border-b border-gray-200 dark:border-slate-800 shrink-0">

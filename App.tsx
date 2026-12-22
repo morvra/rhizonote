@@ -479,6 +479,7 @@ export default function App() {
   const [swipeHint, setSwipeHint] = useState<{ dir: 1 | -1; title: string } | null>(null);
   const orderedCacheRef = useRef<{ notes: Note[]; query: string; savedRaw: string; publish: boolean; ordered: Note[] } | null>(null);
   const swipeRef = useRef<{ x: number; y: number; cancelled: boolean } | null>(null);
+  const [edgeDrag, setEdgeDrag] = useState<{ side: 'left' | 'right'; offset: number } | null>(null);
 
   // -- LocalStorage Effects --
 
@@ -1646,6 +1647,17 @@ export default function App() {
 
   const SWIPE_THRESHOLD = 80;
   const handleTouchMove = (e: React.TouchEvent) => {
+    if (touchStartRef.current && window.innerWidth < 768) {
+      const startX = touchStartRef.current.x;
+      const dx = e.touches[0].clientX - startX;
+      const dy = Math.abs(e.touches[0].clientY - touchStartRef.current.y);
+      if (dy < 60) {
+        if (startX < 40 && dx > 0) setEdgeDrag({ side: 'left', offset: Math.min(0, dx - sidebarWidth) });
+        else if (mobileMenuOpen && dx < 0) setEdgeDrag({ side: 'left', offset: Math.max(-sidebarWidth, dx) });
+        else if (startX > window.innerWidth - 40 && dx < 0) setEdgeDrag({ side: 'right', offset: Math.max(0, rightSidebar.width + dx) });
+        else if (rightSidebar.open && dx > 0) setEdgeDrag({ side: 'right', offset: Math.min(rightSidebar.width, dx) });
+      }
+    }
     const swipe = swipeRef.current;
     if (!swipe || swipe.cancelled || e.touches.length !== 1) return;
     const dx = e.touches[0].clientX - swipe.x;
@@ -1675,6 +1687,11 @@ export default function App() {
       }
       if (touchStartRef.current.x > window.innerWidth - 40 && deltaX < -50 && deltaY < 50) {
           setRightSidebar(prev => ({ ...prev, open: true }));
+      }
+      if (edgeDrag) {
+        if (edgeDrag.side === 'left') setMobileMenuOpen(edgeDrag.offset > -sidebarWidth / 2);
+        else setRightSidebar(prev => ({ ...prev, open: edgeDrag.offset < prev.width / 2 }));
+        setEdgeDrag(null);
       }
       touchStartRef.current = null;
       if (swipeHint) flipNote(swipeHint.dir);
@@ -1994,6 +2011,7 @@ export default function App() {
       )}
 
       <Sidebar
+        dragOffset={edgeDrag?.side === 'left' ? edgeDrag.offset : null}
         isOpen={mobileMenuOpen}
         isVisible={sidebarVisible}
         onCloseMobile={() => setMobileMenuOpen(false)}
@@ -2164,9 +2182,9 @@ export default function App() {
             </div>
             
             <div className="flex items-center gap-2">
-                <button 
+                <button
                     onClick={toggleSplitView}
-                    className="p-1 text-slate-500 dark:text-slate-400 hover:bg-gray-200 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white rounded transition-colors"
+                    className="hidden md:block p-1 text-slate-500 dark:text-slate-400 hover:bg-gray-200 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white rounded transition-colors"
                     title={panes[1] !== null ? "Close Split Pane" : "Split Pane"}
                 >
                     {panes[1] !== null ? <Minimize2 size={16} /> : <Columns size={16} />}
@@ -2210,7 +2228,10 @@ export default function App() {
                 </div>
              </div>
           )}
-          {rightSidebar.open && (
+        </div>
+      </div>
+
+          {(rightSidebar.open || edgeDrag?.side === 'right') && (
             <>
             <div className="md:hidden fixed inset-0 z-[75] bg-black/40" onClick={() => setRightSidebar(prev => ({ ...prev, open: false }))} />
             <RightSidebar
@@ -2228,6 +2249,7 @@ export default function App() {
                 setHighlightedLine(null);
                 setTimeout(() => setHighlightedLine({ noteId: id, lineIndex: line }), 60);
               }}
+              dragOffset={edgeDrag?.side === 'right' ? edgeDrag.offset : null}
               onMoveOutline={(content) => {
                 const id = panes[activePaneIndex];
                 if (id) handleUpdateNote(id, { content });
@@ -2235,8 +2257,6 @@ export default function App() {
             />
             </>
           )}
-        </div>
-      </div>
 
       {/* Mobile Bottom Toolbar */}
       <div
