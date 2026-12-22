@@ -45,6 +45,7 @@ interface SidebarProps {
   onOpenGrid?: () => void;
   onOpenDaily?: () => void;
   dragOffset?: number | null;
+  backdropProgress?: number;
 }
 
 interface NoteItemProps {
@@ -705,7 +706,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   onPermanentDeleteFolder,
   onTitleClick,
   onOpenGrid,
-  onOpenDaily, dragOffset }) => {
+  onOpenDaily, dragOffset, backdropProgress }) => {
   const [search, setSearch] = React.useState('');
   // Search runs on Enter (not while IME composition is confirming).
   const [committedSearch, setCommittedSearch] = React.useState('');
@@ -769,10 +770,14 @@ const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <>
-      <div 
-        className={`fixed inset-0 bg-black/50 z-40 md:hidden backdrop-blur-sm transition-opacity duration-300 ${
-          isOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
-        }`}
+      <div
+        className={`fixed inset-0 z-40 md:hidden ${(backdropProgress ?? (isOpen ? 1 : 0)) > 0 ? 'pointer-events-auto' : 'pointer-events-none'}`}
+        style={{
+          backgroundColor: `rgba(0,0,0,${0.5 * (backdropProgress ?? (isOpen ? 1 : 0))})`,
+          backdropFilter: `blur(${4 * (backdropProgress ?? (isOpen ? 1 : 0))}px)`,
+          WebkitBackdropFilter: `blur(${4 * (backdropProgress ?? (isOpen ? 1 : 0))}px)`,
+          transition: dragOffset !== null && dragOffset !== undefined ? 'none' : 'background-color 300ms, backdrop-filter 300ms',
+        }}
         onClick={onCloseMobile}
       />
 

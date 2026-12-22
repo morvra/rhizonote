@@ -1991,6 +1991,7 @@ export default function App() {
 
       <Sidebar
         dragOffset={edgeDrag?.side === 'left' ? edgeDrag.offset : null}
+        backdropProgress={edgeDrag?.side === 'left' ? Math.max(0, Math.min(1, 1 + edgeDrag.offset / sidebarWidth)) : (mobileMenuOpen ? 1 : 0)}
         isOpen={mobileMenuOpen}
         isVisible={sidebarVisible}
         onCloseMobile={() => setMobileMenuOpen(false)}
@@ -2220,7 +2221,12 @@ export default function App() {
 
           {(rightSidebar.open || edgeDrag?.side === 'right') && (
             <>
-            <div className="md:hidden fixed inset-0 z-[75] bg-black/40" onClick={() => setRightSidebar(prev => ({ ...prev, open: false }))} />
+            <div className="md:hidden fixed inset-0 z-[75]" style={{
+              backgroundColor: `rgba(0,0,0,${0.5 * (edgeDrag?.side === 'right' ? Math.max(0, Math.min(1, 1 - edgeDrag.offset / rightSidebar.width)) : 1)})`,
+              backdropFilter: `blur(${4 * (edgeDrag?.side === 'right' ? Math.max(0, Math.min(1, 1 - edgeDrag.offset / rightSidebar.width)) : 1)}px)`,
+              WebkitBackdropFilter: `blur(${4 * (edgeDrag?.side === 'right' ? Math.max(0, Math.min(1, 1 - edgeDrag.offset / rightSidebar.width)) : 1)}px)`,
+              transition: edgeDrag?.side === 'right' ? 'none' : 'background-color 300ms, backdrop-filter 300ms',
+            }} onClick={() => setRightSidebar(prev => ({ ...prev, open: false }))} />
             <RightSidebar
               settings={rightSidebar}
               onSettings={setRightSidebar}
