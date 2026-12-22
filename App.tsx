@@ -2241,63 +2241,34 @@ export default function App() {
 
       {/* Mobile Bottom Toolbar */}
       <div
-        className="md:hidden fixed left-4 right-4 z-30 flex items-center justify-between gap-4 px-5 py-2.5 rounded-[28px] bg-white/70 dark:bg-slate-900/70 backdrop-blur-xl backdrop-saturate-150 border border-white/60 dark:border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.18)]"
-        style={{ bottom: 'env(safe-area-inset-bottom, 0px)' }}
+        className="md:hidden fixed left-0 right-0 bottom-0 z-30 flex items-end justify-around px-2 pt-1.5 border-t border-[#e3d9c2] dark:border-slate-800 bg-[#faf6ec] dark:bg-[#1a2016]"
+        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 6px)' }}
       >
-        <div className="flex items-center gap-5 overflow-x-auto no-scrollbar mask-linear-fade">
-            <button
-                onClick={handleOpenGridView}
-                className="text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400"
-            >
-                <LayoutGrid size={24} strokeWidth={1.5} />
-            </button>
-            <button
-                onClick={handleOpenDailyNote}
-                className="text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400"
-            >
-                <Calendar size={24} strokeWidth={1.5} />
-            </button>
-            <button
-                onClick={() => setShowTasks(true)}
-                className="text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 shrink-0"
-                title="Tasks"
-            >
-                <CheckSquare size={24} strokeWidth={1.5} />
-            </button>
-            <button
-                onClick={handleOpenRandomNote}
-                className="text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400"
-            >
-                <Shuffle size={24} strokeWidth={1.5} />
-            </button>
-            <button
-                onClick={() => setIsCommandPaletteOpen(true)}
-                className="text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400"
-            >
-                <Command size={24} strokeWidth={1.5} />
-            </button>
-            <button
-                onClick={handleSync}
-                disabled={!dropboxToken && !dropboxRefreshToken || syncStatus === 'syncing'}
-                className={`shrink-0 transition-colors ${
-                    syncStatus === 'syncing' ? 'text-indigo-500 animate-spin' :
-                    syncStatus === 'error' ? 'text-red-500' :
-                    syncStatus === 'success' ? 'text-green-500' :
-                    'text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400'
-                }`}
-                title="Sync"
-            >
-                <RefreshCw size={24} strokeWidth={1.5} />
-            </button>
-        </div>
-
+        {[
+          { icon: <LayoutGrid size={22} strokeWidth={1.5} />, label: 'ノート', action: handleOpenGridView },
+          { icon: <Calendar size={22} strokeWidth={1.5} />, label: '今日', action: handleOpenDailyNote },
+        ].map(b => (
+          <button key={b.label} onClick={b.action} className="flex flex-col items-center gap-0.5 w-16 py-1 text-slate-500 dark:text-slate-400 active:text-[#4c7036] dark:active:text-[#96c188]">
+            {b.icon}
+            <span className="text-[10px] leading-none">{b.label}</span>
+          </button>
+        ))}
         <button
             onClick={() => handleCreateNote()}
-            className="w-11 h-11 flex items-center justify-center bg-indigo-600 text-white rounded-full shadow-lg shadow-indigo-600/30 active:scale-95 transition-transform shrink-0"
+            className="w-12 h-12 -mt-5 flex items-center justify-center bg-[#4c7036] dark:bg-[#96c188] text-white dark:text-[#1a2016] rounded-full shadow-lg active:scale-95 transition-transform shrink-0"
             title="New Note"
         >
-            <Plus size={24} />
+            <Plus size={26} />
         </button>
+        {[
+          { icon: <Shuffle size={22} strokeWidth={1.5} />, label: 'ランダム', action: handleOpenRandomNote },
+          { icon: <Command size={22} strokeWidth={1.5} />, label: 'コマンド', action: () => setIsCommandPaletteOpen(true) },
+        ].map(b => (
+          <button key={b.label} onClick={b.action} className="flex flex-col items-center gap-0.5 w-16 py-1 text-slate-500 dark:text-slate-400 active:text-[#4c7036] dark:active:text-[#96c188]">
+            {b.icon}
+            <span className="text-[10px] leading-none">{b.label}</span>
+          </button>
+        ))}
       </div>
 
       {showSettings && (
