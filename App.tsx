@@ -2076,6 +2076,15 @@ export default function App() {
                     </button>
                 </div>
 
+                <button
+                    onClick={handleSync}
+                    disabled={!dropboxToken && !dropboxRefreshToken || syncStatus === 'syncing'}
+                    className={`md:hidden p-1 rounded transition-colors flex items-center justify-center ${syncStatus === 'error' ? 'text-red-500' : syncStatus === 'success' ? 'text-green-500' : 'text-slate-500 dark:text-slate-400'}`}
+                    title="Sync"
+                >
+                    {syncStatus === 'syncing' ? <RefreshCw size={18} className="animate-spin" /> : syncStatus === 'success' ? <Check size={18} /> : syncStatus === 'error' ? <AlertCircle size={18} /> : <RefreshCw size={18} />}
+                </button>
+
                 {/* Hide these on Mobile, Show on Desktop */}
                 <div className="hidden md:flex items-center">
                     <button
@@ -2163,14 +2172,6 @@ export default function App() {
             
             <div className="flex items-center gap-2">
                 <button
-                    onClick={handleSync}
-                    disabled={!dropboxToken && !dropboxRefreshToken || syncStatus === 'syncing'}
-                    className={`md:hidden p-1 rounded transition-colors flex items-center justify-center ${syncStatus === 'error' ? 'text-red-500' : syncStatus === 'success' ? 'text-green-500' : 'text-slate-500 dark:text-slate-400'}`}
-                    title="Sync"
-                >
-                    {syncStatus === 'syncing' ? <RefreshCw size={18} className="animate-spin" /> : syncStatus === 'success' ? <Check size={18} /> : syncStatus === 'error' ? <AlertCircle size={18} /> : <RefreshCw size={18} />}
-                </button>
-                <button
                     onClick={toggleSplitView}
                     className="hidden md:block p-1 text-slate-500 dark:text-slate-400 hover:bg-gray-200 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white rounded transition-colors"
                     title={panes[1] !== null ? "Close Split Pane" : "Split Pane"}
@@ -2234,8 +2235,8 @@ export default function App() {
               activeNote={getNoteById(panes[activePaneIndex]) || null}
               dailyTitles={new Set(notes.filter(n => !n.deletedAt && /^\d{4}-\d{2}-\d{2}$/.test(n.title)).map(n => n.title))}
               onOpenDaily={(date) => { handleOpenDailyDate(date); if (window.innerWidth < 768) setRightSidebar(prev => ({ ...prev, open: false })); }}
-              onLinkTitle={(title) => handleLinkClick(title)}
-              onOpenNote={(id, line) => { if (line !== undefined) setHighlightedLine({ noteId: id, lineIndex: line }); openNote(id); }}
+              onLinkTitle={(title) => { handleLinkClick(title); if (window.innerWidth < 768) setRightSidebar(prev => ({ ...prev, open: false })); }}
+              onOpenNote={(id, line) => { if (line !== undefined) setHighlightedLine({ noteId: id, lineIndex: line }); openNote(id); if (window.innerWidth < 768) setRightSidebar(prev => ({ ...prev, open: false })); }}
               onJumpLine={(line) => {
                 const id = panes[activePaneIndex];
                 if (!id) return;
