@@ -1445,6 +1445,8 @@ export function OutlineView({ content, collapsed, setCollapsed, dragRef, onJump,
   const items = parseOutline(content);
   const [dropHint, setDropHint] = React.useState<{ line: number; after: boolean; depthDelta: number } | null>(null);
   const containerRef = React.useRef<HTMLDivElement>(null);
+  const touchDragRef = React.useRef<{ line: number; startX: number; startY: number; active: boolean } | null>(null);
+  const suppressClickRef = React.useRef(false);
   const depthDeltaAt = (clientX: number, dragLine: number) => {
     const dragItem = items.find(i => i.line === dragLine);
     const container = containerRef.current;
@@ -1473,7 +1475,40 @@ export function OutlineView({ content, collapsed, setCollapsed, dragRef, onJump,
           <div className="h-0.5 bg-emerald-500 rounded" style={{ marginLeft: `${Math.max(0, (item.kind === 'heading' ? item.level - 1 : item.level + 1) + dropHint.depthDelta) * 18}px` }} />
         )}
         <div
+          data-outline-line={item.line}
           draggable
+          onTouchStart={(e) => {
+            touchDragRef.current = { line: item.line, startX: e.touches[0].clientX, startY: e.touches[0].clientY, active: false };
+          }}
+          onTouchMove={(e) => {
+            const drag = touchDragRef.current;
+            if (!drag) return;
+            const dx = e.touches[0].clientX - drag.startX;
+            const dy = e.touches[0].clientY - drag.startY;
+            if (!drag.active && Math.abs(dy) < 24) return;
+            drag.active = true;
+            const el = document.elementFromPoint(e.touches[0].clientX, e.touches[0].clientY)?.closest('[data-outline-line]') as HTMLElement | null;
+            if (el) {
+              const rect = el.getBoundingClientRect();
+              setDropHint({
+                line: Number(el.dataset.outlineLine),
+                after: e.touches[0].clientY > rect.top + rect.height / 2,
+                depthDelta: depthDeltaAt(e.touches[0].clientX, drag.line),
+              });
+            }
+          }}
+          onTouchEnd={(e) => {
+            const drag = touchDragRef.current;
+            touchDragRef.current = null;
+            if (!drag?.active) return;
+            suppressClickRef.current = true;
+            setTimeout(() => { suppressClickRef.current = false; }, 300);
+            const hint = dropHint;
+            setDropHint(null);
+            if (!hint) return;
+            const target = items.find(i => i.line === hint.line);
+            if (target) onMove(drag.line, hint.after ? target.endLine : target.line, hint.depthDelta);
+          }}
           onDragStart={(e) => { dragRef.current = { line: item.line, startX: e.clientX }; }}
           onDragOver={(e) => {
             e.preventDefault();
@@ -1500,7 +1535,7 @@ export function OutlineView({ content, collapsed, setCollapsed, dragRef, onJump,
           }}
           className="flex items-center gap-1 py-1 px-2 rounded hover:bg-gray-100 dark:hover:bg-slate-800 cursor-pointer select-none"
           style={{ marginLeft: `${(item.kind === 'heading' ? (item.level - 1) : item.level + 1) * 18}px` }}
-          onClick={() => onJump(item.line)}
+          onClick={() => { if (!suppressClickRef.current) onJump(item.line); }}
         >
           {item.hasChildren ? (
             <button

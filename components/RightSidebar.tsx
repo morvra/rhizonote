@@ -97,7 +97,17 @@ export default function RightSidebar(props: Props) {
         </div>
         {settings.bottom !== 'none' && (
           <>
-            <div className="h-1 cursor-row-resize hover:bg-emerald-500/50 shrink-0 border-t border-gray-200 dark:border-slate-800"
+            <div className="h-2 cursor-row-resize touch-none hover:bg-emerald-500/50 shrink-0 border-t border-gray-200 dark:border-slate-800"
+              onTouchStart={(e) => {
+                const container = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect();
+                const move = (ev: TouchEvent) => {
+                  const ratio = Math.max(0.15, Math.min(0.85, (ev.touches[0].clientY - container.top) / container.height));
+                  onSettings({ ...settings, splitRatio: ratio });
+                };
+                const up = () => { window.removeEventListener('touchmove', move); window.removeEventListener('touchend', up); };
+                window.addEventListener('touchmove', move);
+                window.addEventListener('touchend', up);
+              }}
               onMouseDown={(e) => {
                 const container = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect();
                 const move = (ev: MouseEvent) => {

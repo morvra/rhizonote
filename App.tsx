@@ -2240,7 +2240,7 @@ export default function App() {
               notes={notes}
               activeNote={getNoteById(panes[activePaneIndex]) || null}
               dailyTitles={new Set(notes.filter(n => !n.deletedAt && /^\d{4}-\d{2}-\d{2}$/.test(n.title)).map(n => n.title))}
-              onOpenDaily={(date) => handleOpenDailyDate(date)}
+              onOpenDaily={(date) => { handleOpenDailyDate(date); if (window.innerWidth < 768) setRightSidebar(prev => ({ ...prev, open: false })); }}
               onOpenNote={(id, line) => { if (line !== undefined) setHighlightedLine({ noteId: id, lineIndex: line }); openNote(id); }}
               onJumpLine={(line) => {
                 const id = panes[activePaneIndex];
@@ -2248,6 +2248,7 @@ export default function App() {
                 setPaneModes(prev => { const next = [...prev]; next[activePaneIndex] = 'edit'; return next; });
                 setHighlightedLine(null);
                 setTimeout(() => setHighlightedLine({ noteId: id, lineIndex: line }), 60);
+                if (window.innerWidth < 768) setRightSidebar(prev => ({ ...prev, open: false }));
               }}
               dragOffset={edgeDrag?.side === 'right' ? edgeDrag.offset : null}
               onMoveOutline={(content) => {
