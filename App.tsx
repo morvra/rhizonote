@@ -7,7 +7,7 @@ import RightSidebar, { RightSidebarSettings, defaultRightSidebar } from './compo
 import CommandPalette, { CommandItem } from './components/CommandPalette';
 import { Note, Folder, SortField, SortDirection, Theme } from './types';
 import { INITIAL_NOTES, INITIAL_FOLDERS } from './constants';
-import { Columns, Minimize2, Menu, ChevronLeft, ChevronRight, X, Moon, Sun, Monitor, Type, PanelLeft, Calendar, Plus, Keyboard, CheckSquare, RefreshCw, LogOut, FileText, Clock, ArrowDownAz, ArrowUp, ArrowDown, Check, AlertCircle, Shuffle, Eye, Bookmark, Terminal, Download, Trash, FileJson, LayoutTemplate, Command, LayoutGrid, Globe, PanelRight, } from 'lucide-react';
+import { Columns, Minimize2, Menu, ChevronLeft, ChevronRight, X, Moon, Sun, Monitor, Type, PanelLeft, Calendar, Plus, Keyboard, CheckSquare, RefreshCw, LogOut, FileText, Clock, ArrowDownAz, ArrowUp, ArrowDown, Check, AlertCircle, Shuffle, Eye, Bookmark, Terminal, Download, Trash, FileJson, LayoutTemplate, Command, LayoutGrid, Globe, PanelRight, ArrowUp, } from 'lucide-react';
 import { parseDailyTitle } from './utils/dailyNote';
 import { getNotePath, getFolderPath } from './utils/paths';
 import type { RenameOperation } from './utils/dropboxService';
@@ -2247,6 +2247,15 @@ export default function App() {
             </>
           )}
 
+      <button
+        onClick={() => window.dispatchEvent(new Event('rhizonote-scroll-top'))}
+        className="md:hidden fixed right-4 z-30 w-10 h-10 flex items-center justify-center rounded-full bg-[#faf6ec]/90 dark:bg-[#1a2016]/90 border border-[#e3d9c2] dark:border-slate-700 text-slate-500 dark:text-slate-300 shadow"
+        style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 64px)' }}
+        title="Scroll to top"
+      >
+        <ArrowUp size={20} />
+      </button>
+
       {/* Mobile Bottom Toolbar */}
       <div
         className="md:hidden fixed left-0 right-0 bottom-0 z-30 flex items-end justify-around px-2 pt-1.5 border-t border-[#e3d9c2] dark:border-slate-800 bg-[#faf6ec] dark:bg-[#1a2016]"
@@ -2258,15 +2267,14 @@ export default function App() {
         ].map(b => (
           <button key={b.label} onClick={b.action} className="flex flex-col items-center gap-0.5 w-16 py-1 text-slate-500 dark:text-slate-400 active:text-[#4c7036] dark:active:text-[#96c188]">
             {b.icon}
-            <span className="text-[10px] leading-none">{b.label}</span>
           </button>
         ))}
         <button
             onClick={() => handleCreateNote()}
-            className="w-12 h-12 -mt-5 flex items-center justify-center bg-[#4c7036] dark:bg-[#96c188] text-white dark:text-[#1a2016] rounded-full shadow-lg active:scale-95 transition-transform shrink-0"
+            className="flex flex-col items-center gap-0.5 w-16 py-1 text-slate-500 dark:text-slate-400 active:text-[#4c7036] dark:active:text-[#96c188]"
             title="New Note"
         >
-            <Plus size={26} />
+            <Plus size={22} strokeWidth={1.5} />
         </button>
         {[
           { icon: <Shuffle size={22} strokeWidth={1.5} />, label: 'ランダム', action: handleOpenRandomNote },
@@ -2274,7 +2282,6 @@ export default function App() {
         ].map(b => (
           <button key={b.label} onClick={b.action} className="flex flex-col items-center gap-0.5 w-16 py-1 text-slate-500 dark:text-slate-400 active:text-[#4c7036] dark:active:text-[#96c188]">
             {b.icon}
-            <span className="text-[10px] leading-none">{b.label}</span>
           </button>
         ))}
       </div>
