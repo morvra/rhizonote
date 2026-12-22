@@ -3,10 +3,11 @@ import React, { useState, useRef, useEffect, useMemo } from 'react';
 import Sidebar from './components/Sidebar';
 import Editor from './components/Editor';
 import GridView from './components/GridView';
+import RightSidebar, { RightSidebarSettings, defaultRightSidebar } from './components/RightSidebar';
 import CommandPalette, { CommandItem } from './components/CommandPalette';
 import { Note, Folder, SortField, SortDirection, Theme } from './types';
 import { INITIAL_NOTES, INITIAL_FOLDERS } from './constants';
-import { Columns, Minimize2, Menu, ChevronLeft, ChevronRight, X, Moon, Sun, Monitor, Type, PanelLeft, Calendar, Plus, Keyboard, CheckSquare, RefreshCw, LogOut, FileText, Clock, ArrowDownAz, ArrowUp, ArrowDown, Check, AlertCircle, Shuffle, Eye, Bookmark, Terminal, Download, Trash, FileJson, LayoutTemplate, Command, LayoutGrid, Globe, } from 'lucide-react';
+import { Columns, Minimize2, Menu, ChevronLeft, ChevronRight, X, Moon, Sun, Monitor, Type, PanelLeft, Calendar, Plus, Keyboard, CheckSquare, RefreshCw, LogOut, FileText, Clock, ArrowDownAz, ArrowUp, ArrowDown, Check, AlertCircle, Shuffle, Eye, Bookmark, Terminal, Download, Trash, FileJson, LayoutTemplate, Command, LayoutGrid, Globe, PanelRight, } from 'lucide-react';
 import { parseDailyTitle } from './utils/dailyNote';
 import { getNotePath, getFolderPath } from './utils/paths';
 import type { RenameOperation } from './utils/dropboxService';
@@ -354,6 +355,7 @@ export default function App() {
   
   const [sidebarWidth, setSidebarWidth] = useState(uiSettings.sidebarWidth || 256);
   const [splitRatio, setSplitRatio] = useState(uiSettings.splitRatio || 0.5);
+  const [rightSidebar, setRightSidebar] = useState<RightSidebarSettings>({ ...defaultRightSidebar, ...(uiSettings.rightSidebar || {}) });
   const isResizingSidebar = useRef(false);
   const isResizingSplit = useRef(false);
 
@@ -526,10 +528,11 @@ export default function App() {
           autoSync,
           showPublishFeature,
           publishSiteUrl,
-          fontFamily
+          fontFamily,
+          rightSidebar
       };
       localStorage.setItem(LS_KEY_UI_SETTINGS, JSON.stringify(settings));
-  }, [fontSize, sidebarWidth, splitRatio, sidebarVisible, showTasks, autoSync, showPublishFeature, publishSiteUrl, fontFamily]);
+  }, [fontSize, sidebarWidth, splitRatio, sidebarVisible, showTasks, autoSync, showPublishFeature, publishSiteUrl, fontFamily, rightSidebar]);
 
   useEffect(() => {
       const prefs = {
@@ -1101,8 +1104,8 @@ export default function App() {
     addUnsyncedId(newNote.id);
   };
 
-  const handleOpenDailyNote = async () => {
-    const todayTitle = formatDate(new Date(), dailyNoteFormat);
+  const handleOpenDailyDate = async (date: Date) => {
+    const todayTitle = formatDate(date, dailyNoteFormat);
     const targetFolderId = dailyNoteFolderId && folders.find(f => f.id === dailyNoteFolderId) ? dailyNoteFolderId : null;
     
     // Check if note exists
@@ -1112,7 +1115,7 @@ export default function App() {
         openNote(existingNote.id);
     } else {
         lastEditTimeRef.current = Date.now();
-        const content = processTemplate(dailyNoteTemplate, todayTitle);
+        const content = processTemplate(dailyNoteTemplate, todayTitle, date);
         const newNote: Note = {
             id: generateId(),
             folderId: targetFolderId,
@@ -1129,6 +1132,7 @@ export default function App() {
     }
     setMobileMenuOpen(false);
   };
+  const handleOpenDailyNote = () => handleOpenDailyDate(new Date());
 
   const handleOpenRandomNote = () => {
     const activeNotes = notes.filter(n => !n.deletedAt);
@@ -1750,6 +1754,10 @@ export default function App() {
                 return true;
             });
         }
+        if (isMod && e.shiftKey && e.key.toLowerCase() === 'r') {
+            e.preventDefault();
+            setRightSidebar(prev => ({ ...prev, open: !prev.open }));
+        }
         if (isMod && e.shiftKey && e.key.toLowerCase() === 'v') {
             e.preventDefault();
             toggleSplitView();
@@ -1944,6 +1952,7 @@ export default function App() {
                 onDeleteNote={handleDeleteNote}
                 onToggleBookmark={handleToggleBookmark}
                 suppressAutoFocus={!!flipping}
+                hideRelated={rightSidebar.relatedInSidebar}
             />
             </div>
           );
@@ -2159,6 +2168,13 @@ export default function App() {
                 >
                     {panes[1] !== null ? <Minimize2 size={16} /> : <Columns size={16} />}
                 </button>
+                <button
+                    onClick={() => setRightSidebar(prev => ({ ...prev, open: !prev.open }))}
+                    className={`p-1 rounded transition-colors hover:bg-gray-200 dark:hover:bg-slate-700 ${rightSidebar.open ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}`}
+                    title="Right Sidebar (Ctrl+Shift+R)"
+                >
+                    <PanelRight size={16} />
+                </button>
             </div>
         </div>
 
@@ -2190,6 +2206,28 @@ export default function App() {
                     {renderPaneContent(panes[1], activePaneIndex === 1, 1)}
                 </div>
              </div>
+          )}
+          {rightSidebar.open && (
+            <RightSidebar
+              settings={rightSidebar}
+              onSettings={setRightSidebar}
+              notes={notes}
+              activeNote={getNoteById(panes[activePaneIndex]) || null}
+              dailyTitles={new Set(notes.filter(n => !n.deletedAt && /^\d{4}-\d{2}-\d{2}$/.test(n.title)).map(n => n.title))}
+              onOpenDaily={(date) => handleOpenDailyDate(date)}
+              onOpenNote={(id, line) => { if (line !== undefined) setHighlightedLine({ noteId: id, lineIndex: line }); openNote(id); }}
+              onJumpLine={(line) => {
+                const id = panes[activePaneIndex];
+                if (!id) return;
+                setPaneModes(prev => { const next = [...prev]; next[activePaneIndex] = 'edit'; return next; });
+                setHighlightedLine(null);
+                setTimeout(() => setHighlightedLine({ noteId: id, lineIndex: line }), 60);
+              }}
+              onMoveOutline={(content) => {
+                const id = panes[activePaneIndex];
+                if (id) handleUpdateNote(id, { content });
+              }}
+            />
           )}
         </div>
       </div>

@@ -68,6 +68,7 @@ interface EditorProps {
   onToggleBookmark?: (id: string) => void;
   suppressAutoFocus?: boolean;
   onOutlineJump?: (line: number) => boolean;
+  hideRelated?: boolean;
 }
 
 // Helper to format date
@@ -151,7 +152,7 @@ const NoteCard: React.FC<NoteCardProps> = ({ note, onLinkClick, direction = null
 };
 
 
-const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLinkClick, onRefactorLinks, onCreateNoteWithContent, onMergeNotes, fontSize, isActive = true, highlightedLine, searchQuery, showPublishFeature = false, mode, onModeChange, focusRequest, publishSiteUrl, onDeleteNote, onToggleBookmark, suppressAutoFocus, onOutlineJump }) => {
+const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLinkClick, onRefactorLinks, onCreateNoteWithContent, onMergeNotes, fontSize, isActive = true, highlightedLine, searchQuery, showPublishFeature = false, mode, onModeChange, focusRequest, publishSiteUrl, onDeleteNote, onToggleBookmark, suppressAutoFocus, onOutlineJump, hideRelated }) => {
   const cmRef = useRef<CodeMirrorEditorHandle>(null);
   const editorRootRef = useRef<HTMLDivElement>(null);
   const pendingNoteSearchRef = useRef<boolean | null>(null);
@@ -1360,7 +1361,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
             )}
 
             {/* Footer: Related Notes (Cosense-like Layout) */}
-            {hasRelatedNotes && (
+            {hasRelatedNotes && !hideRelated && (
                 <div className="related-section border-t border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-950/50 p-4 lg:p-5 shrink-0 mt-auto">
                     
                     {/* 1. Direct References (Standard Grid) */}
@@ -1433,7 +1434,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
 };
 
 
-function OutlineView({ content, collapsed, setCollapsed, dragRef, onJump, onMove }: {
+export function OutlineView({ content, collapsed, setCollapsed, dragRef, onJump, onMove }: {
   content: string;
   collapsed: Set<number> | null;
   setCollapsed: (s: Set<number>) => void;

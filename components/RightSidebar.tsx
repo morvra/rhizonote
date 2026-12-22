@@ -1,0 +1,227 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Note } from '../types';
+import { db } from '../db';
+import { getLinkIndex } from '../utils/linkIndex';
+import { OutlineView } from './Editor';
+import { ChevronLeft, ChevronRight, Settings2 } from 'lucide-react';
+
+export type SidebarPart = 'calendar' | 'todo' | 'outline' | 'related' | 'none';
+export interface RightSidebarSettings {
+  open: boolean; width: number; top: SidebarPart; bottom: SidebarPart;
+  relatedInSidebar: boolean; splitRatio: number;
+}
+export const defaultRightSidebar: RightSidebarSettings = {
+  open: false, width: 300, top: 'calendar', bottom: 'outline',
+  relatedInSidebar: false, splitRatio: 0.5,
+};
+
+interface Props {
+  settings: RightSidebarSettings;
+  onSettings: (s: RightSidebarSettings) => void;
+  notes: Note[];
+  activeNote: Note | null;
+  dailyTitles: Set<string>;
+  onOpenDaily: (date: Date) => void;
+  onOpenNote: (id: string, line?: number) => void;
+  onJumpLine: (line: number) => void;
+  onMoveOutline: (content: string) => void;
+}
+
+const partLabels: Record<SidebarPart, string> = {
+  calendar: 'カレンダー', todo: 'Todo', outline: 'アウトライン', related: '関連リンク', none: 'なし',
+};
+
+export default function RightSidebar(props: Props) {
+  const { settings, onSettings } = props;
+  const [showSettings, setShowSettings] = useState(false);
+  const dragRef = useRef<{ kind: 'width' | 'split'; start: number; value: number } | null>(null);
+
+  useEffect(() => {
+    const move = (e: MouseEvent) => {
+      const drag = dragRef.current;
+      if (!drag) return;
+      if (drag.kind === 'width') {
+        onSettings({ ...settings, width: Math.max(220, Math.min(520, drag.value - (e.clientX - drag.start))) });
+      }
+    };
+    const up = () => { dragRef.current = null; };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+    return () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); };
+  }, [settings, onSettings]);
+
+  const renderPart = (part: SidebarPart) => {
+    switch (part) {
+      case 'calendar': return <CalendarPart {...props} />;
+      case 'todo': return <TodoPart {...props} />;
+      case 'outline': return <OutlinePart {...props} />;
+      case 'related': return <RelatedPart {...props} />;
+      default: return null;
+    }
+  };
+
+  return (
+    <div className="hidden md:flex flex-col shrink-0 border-l border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-950 relative"
+      style={{ width: settings.width }}>
+      <div className="absolute left-0 top-0 bottom-0 w-1 cursor-col-resize hover:bg-emerald-500/50 z-10"
+        onMouseDown={(e) => { dragRef.current = { kind: 'width', start: e.clientX, value: settings.width }; }} />
+      <div className="flex items-center justify-between px-3 py-2 border-b border-gray-200 dark:border-slate-800">
+        <span className="text-xs font-bold text-slate-500 dark:text-slate-400">サイドバー</span>
+        <button className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200" onClick={() => setShowSettings(!showSettings)} title="表示設定">
+          <Settings2 size={16} />
+        </button>
+      </div>
+      {showSettings && (
+        <div className="px-3 py-2 border-b border-gray-200 dark:border-slate-800 space-y-2 text-sm">
+          {(['top', 'bottom'] as const).map(slot => (
+            <label key={slot} className="flex items-center justify-between gap-2">
+              <span className="text-slate-500">{slot === 'top' ? '上段' : '下段'}</span>
+              <select className="bg-transparent border border-gray-300 dark:border-slate-700 rounded px-1 py-0.5"
+                value={settings[slot]}
+                onChange={(e) => onSettings({ ...settings, [slot]: e.target.value as SidebarPart })}>
+                {(Object.keys(partLabels) as SidebarPart[]).map(p => <option key={p} value={p}>{partLabels[p]}</option>)}
+              </select>
+            </label>
+          ))}
+          <label className="flex items-center justify-between gap-2">
+            <span className="text-slate-500">関連リンクをサイドへ移動</span>
+            <input type="checkbox" checked={settings.relatedInSidebar}
+              onChange={(e) => onSettings({ ...settings, relatedInSidebar: e.target.checked })} />
+          </label>
+        </div>
+      )}
+      <div className="flex-1 flex flex-col min-h-0">
+        <div className="overflow-y-auto min-h-0" style={{ flex: settings.bottom === 'none' ? 1 : settings.splitRatio }}>
+          {renderPart(settings.top)}
+        </div>
+        {settings.bottom !== 'none' && (
+          <>
+            <div className="h-1 cursor-row-resize hover:bg-emerald-500/50 shrink-0 border-t border-gray-200 dark:border-slate-800"
+              onMouseDown={(e) => {
+                const container = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect();
+                const move = (ev: MouseEvent) => {
+                  const ratio = Math.max(0.15, Math.min(0.85, (ev.clientY - container.top) / container.height));
+                  onSettings({ ...settings, splitRatio: ratio });
+                };
+                const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); };
+                window.addEventListener('mousemove', move);
+                window.addEventListener('mouseup', up);
+              }} />
+            <div className="overflow-y-auto min-h-0" style={{ flex: 1 - settings.splitRatio }}>
+              {renderPart(settings.bottom)}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function PartTitle({ children }: { children: React.ReactNode }) {
+  return <div className="px-3 pt-3 pb-1 text-xs font-bold text-slate-500 dark:text-slate-400">{children}</div>;
+}
+
+function CalendarPart({ dailyTitles, onOpenDaily, activeNote }: Props) {
+  const now = new Date();
+  const [cursor, setCursor] = useState(new Date(now.getFullYear(), now.getMonth(), 1));
+  const year = cursor.getFullYear(), month = cursor.getMonth();
+  const firstDay = new Date(year, month, 1).getDay();
+  const days = new Date(year, month + 1, 0).getDate();
+  const fmt = (d: number) => `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  return (
+    <div>
+      <div className="flex items-center justify-between px-3 pt-3">
+        <button className="p-1 text-slate-400" onClick={() => setCursor(new Date(year, month - 1, 1))}><ChevronLeft size={16} /></button>
+        <span className="text-sm font-bold">{year}年{month + 1}月</span>
+        <button className="p-1 text-slate-400" onClick={() => setCursor(new Date(year, month + 1, 1))}><ChevronRight size={16} /></button>
+      </div>
+      <div className="grid grid-cols-7 px-2 pb-3 text-center text-sm">
+        {['日', '月', '火', '水', '木', '金', '土'].map(d => <div key={d} className="py-1 text-xs text-slate-400">{d}</div>)}
+        {Array.from({ length: firstDay }).map((_, i) => <div key={`e${i}`} />)}
+        {Array.from({ length: days }).map((_, i) => {
+          const d = i + 1;
+          const title = fmt(d);
+          const has = dailyTitles.has(title);
+          const isToday = title === fmt(now.getDate()) && month === now.getMonth() && year === now.getFullYear();
+          return (
+            <button key={d} onClick={() => onOpenDaily(new Date(year, month, d))}
+              className={`py-1 rounded relative ${activeNote?.title === title ? 'bg-emerald-100 dark:bg-emerald-900/40 font-bold' : 'hover:bg-gray-100 dark:hover:bg-slate-800'} ${isToday ? 'text-emerald-600 dark:text-emerald-400 font-bold' : ''}`}>
+              {d}
+              {has && <span className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-emerald-500" />}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function TodoPart({ notes, onOpenNote }: Props) {
+  const [tasks, setTasks] = useState<any[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    db.tasks.toArray().then(all => { if (!cancelled) setTasks(all.filter(t => !t.isChecked)); });
+    return () => { cancelled = true; };
+  }, [notes]);
+  const noteById = useMemo(() => new Map(notes.map(n => [n.id, n])), [notes]);
+  return (
+    <div>
+      <PartTitle>Todo ({tasks.length})</PartTitle>
+      <div className="px-3 pb-3 space-y-1">
+        {tasks.length === 0 && <div className="text-sm text-slate-400">未完了タスクなし</div>}
+        {tasks.map(t => (
+          <button key={`${t.noteId}-${t.lineIndex}`} className="block w-full text-left text-sm py-1 px-2 rounded hover:bg-gray-100 dark:hover:bg-slate-800"
+            onClick={() => onOpenNote(t.noteId, t.lineIndex)}>
+            <span className="text-slate-700 dark:text-slate-200">{t.content}</span>
+            <span className="block text-xs text-slate-400 truncate">{noteById.get(t.noteId)?.title}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function OutlinePart({ activeNote, onJumpLine, onMoveOutline }: Props) {
+  const [collapsed, setCollapsed] = useState<Set<number> | null>(null);
+  const dragRef = useRef<{ line: number; startX: number } | null>(null);
+  useEffect(() => { setCollapsed(null); }, [activeNote?.id]);
+  if (!activeNote) return <div><PartTitle>アウトライン</PartTitle><div className="px-3 text-sm text-slate-400">ノート未選択</div></div>;
+  return (
+    <div className="flex flex-col h-full">
+      <PartTitle>アウトライン</PartTitle>
+      <OutlineView content={activeNote.content} collapsed={collapsed} setCollapsed={setCollapsed}
+        dragRef={dragRef} onJump={onJumpLine}
+        onMove={(from, target, delta) => {
+          import('../utils/outline').then(({ moveOutlineBlock }) => {
+            const next = moveOutlineBlock(activeNote.content, from, target, delta);
+            if (next !== activeNote.content) onMoveOutline(next);
+          });
+        }} />
+    </div>
+  );
+}
+
+function RelatedPart({ notes, activeNote, onOpenNote }: Props) {
+  if (!activeNote) return <div><PartTitle>関連リンク</PartTitle></div>;
+  const index = getLinkIndex(notes, activeNote.id, activeNote.content);
+  const outgoing = (index.linksById.get(activeNote.id) || [])
+    .map(t => index.noteByTitle.get(t)).filter((n): n is Note => !!n && n.id !== activeNote.id);
+  const backlinks = (index.backlinkIdsByTitle.get(activeNote.title) || [])
+    .map(id => index.noteById.get(id)).filter((n): n is Note => !!n && n.id !== activeNote.id);
+  const seen = new Set<string>();
+  const all = [...outgoing, ...backlinks].filter(n => !seen.has(n.id) && seen.add(n.id));
+  return (
+    <div>
+      <PartTitle>関連リンク ({all.length})</PartTitle>
+      <div className="px-3 pb-3 space-y-1">
+        {all.map(n => (
+          <button key={n.id} className="block w-full text-left py-1.5 px-2 rounded hover:bg-gray-100 dark:hover:bg-slate-800"
+            onClick={() => onOpenNote(n.id)}>
+            <span className="block text-sm font-medium truncate">{n.title}</span>
+            <span className="block text-xs text-slate-400 line-clamp-2">{n.content.replace(/[#>*\-\[\]]/g, '').slice(0, 80)}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
