@@ -410,7 +410,7 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
         </div>
 
         <div
-            className="flex-1 overflow-y-auto p-6 pb-32 md:pb-6"
+            className="flex-1 overflow-y-auto p-6 pb-20 md:pb-6"
             ref={scrollRef}
             onScroll={(e) => {
                 savedGridScroll.set(paneIndex, {
