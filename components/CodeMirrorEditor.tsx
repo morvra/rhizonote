@@ -170,6 +170,7 @@ export interface CodeMirrorEditorHandle {
   getSelection: () => { anchor: number; head: number } | null;
   insertText: (text: string) => void;
   replaceRange: (start: number, end: number, text: string, cursor?: number) => void;
+  jumpToLine: (lineIndex: number) => void;
 }
 
 interface CodeMirrorEditorProps {
@@ -1369,6 +1370,13 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
     }, [props.focusSignal, props.isActive]);
 
     useImperativeHandle(ref, () => ({
+      jumpToLine: (lineIndex: number) => {
+        const view = viewRef.current;
+        if (!view) return;
+        const line = view.state.doc.line(Math.min(lineIndex + 1, view.state.doc.lines));
+        view.dispatch({ selection: { anchor: line.from }, effects: EditorView.scrollIntoView(line.from, { y: 'center' }) });
+        view.focus();
+      },
       openSearch: (replace = false) => {
         const view = viewRef.current;
         if (!view) return;

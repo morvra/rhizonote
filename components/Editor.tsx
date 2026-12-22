@@ -19,9 +19,10 @@ function cachedExtractLinks(note: Note, content: string): string[] {
 }
 import { extractLinks, renderMarkdown } from '../utils/markdown';
 import { getLinkIndex } from '../utils/linkIndex';
+import { parseOutline, moveOutlineBlock } from '../utils/outline';
 import { sanitizeNoteHtml } from '../utils/sanitize';
 import { getEditorSession, saveEditorSessionScroll } from '../utils/editorSession';
-import { Edit3, Eye, ExternalLink, RefreshCw, Bold, Italic, Strikethrough, Code, Link as LinkIcon, FilePlus, Link2, Info, AlertTriangle, Merge, Globe, Lock, MoreVertical, Trash2, Folder as FolderIcon, FolderOpen, ChevronDown, ArrowDownLeft, ArrowLeftRight, Bookmark, Search } from 'lucide-react';
+import { Edit3, Eye, ExternalLink, RefreshCw, Bold, Italic, Strikethrough, Code, Link as LinkIcon, FilePlus, Link2, Info, AlertTriangle, Merge, Globe, Lock, MoreVertical, Trash2, Folder as FolderIcon, FolderOpen, ChevronDown, ArrowDownLeft, ArrowLeftRight, Bookmark, Search, ListTree, ChevronRight } from 'lucide-react';
 
 // フォルダの階層構造をフラットなリスト（インデント情報付き）に変換するヘルパー
 const getFolderOptions = (folders: Folder[], parentId: string | null = null, depth = 0): { id: string | null, name: string, depth: number }[] => {
@@ -59,8 +60,8 @@ interface EditorProps {
   highlightedLine?: { noteId: string; lineIndex: number } | null;
   searchQuery?: string;
   showPublishFeature?: boolean;
-  mode: 'edit' | 'preview';
-  onModeChange: (mode: 'edit' | 'preview' | ((prev: 'edit' | 'preview') => 'edit' | 'preview')) => void;
+  mode: 'edit' | 'preview' | 'outline';
+  onModeChange: (mode: 'edit' | 'preview' | 'outline' | ((prev: 'edit' | 'preview' | 'outline') => 'edit' | 'preview' | 'outline')) => void;
   focusRequest?: { noteId: string; target: 'title' | 'body'; position?: 'start' | 'end'; seq: number } | null;
   publishSiteUrl?: string;
   onDeleteNote?: (id: string) => void;
@@ -174,7 +175,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
   };
   // Mode lives in App (per pane) so it survives note switches, while this
   // component remounts per note (keyed in App) to avoid stale local state.
-  const setMode = (next: 'edit' | 'preview' | ((prev: 'edit' | 'preview') => 'edit' | 'preview')) => {
+  const setMode = (next: 'edit' | 'preview' | 'outline' | ((prev: 'edit' | 'preview' | 'outline') => 'edit' | 'preview' | 'outline')) => {
       captureBodySelection();
       // Pass updater functions through so App resolves them against the
       // latest pane mode. Resolving here against `mode` breaks toggling
@@ -191,6 +192,8 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
   );
   const [isLgScreen, setIsLgScreen] = useState(false);
   const [expandedHubs, setExpandedHubs] = useState<Set<string>>(new Set());
+  const [outlineCollapsed, setOutlineCollapsed] = useState<Set<number> | null>(null);
+  const outlineDragRef = useRef<{ line: number; startX: number } | null>(null);
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 1024px)');
     const update = () => setIsLgScreen(mq.matches);
@@ -208,12 +211,15 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
   const currentFolder = folders.find(f => f.id === note.folderId);
   const folderOptions = useMemo(() => getFolderOptions(folders), [folders]);
 
-  // Mobile detection
+  // Compact header when the pane itself is narrow (mobile, or a
+  // narrow split pane): buttons fold into the dropdown menu.
   useEffect(() => {
-    const checkMobile = () => setIsMobile(window.innerWidth < 768);
-    checkMobile();
-    window.addEventListener('resize', checkMobile);
-    return () => window.removeEventListener('resize', checkMobile);
+    const el = editorRootRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setIsMobile(el.clientWidth < 560));
+    ro.observe(el);
+    setIsMobile(el.clientWidth < 560);
+    return () => ro.disconnect();
   }, []);
 
   // Touch devices get a selection bar fixed above the keyboard instead of
@@ -925,6 +931,16 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                                     {mode === 'edit' ? <Eye size={18} /> : <Edit3 size={18} />}
                                     <span>{mode === 'edit' ? 'Switch to Reading View' : 'Switch to Editing View'}</span>
                                 </button>
+                                <button
+                                    onClick={() => {
+                                        setMode(prev => prev === 'outline' ? 'edit' : 'outline');
+                                        setShowMobileMenu(false);
+                                    }}
+                                    className="flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-md w-full text-left"
+                                >
+                                    <ListTree size={18} />
+                                    <span>{mode === 'outline' ? 'Switch to Editing View' : 'Outline'}</span>
+                                </button>
 
                                     <button
                                         onClick={() => {
@@ -1159,6 +1175,13 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                             <Search size={18} />
                         </button>
 
+                    <button
+                        onClick={() => setMode(prev => prev === 'outline' ? 'edit' : 'outline')}
+                        className={`p-1.5 rounded transition-colors hover:text-slate-800 dark:hover:text-slate-300 ml-1 ${mode === 'outline' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'}`}
+                        title="Outline"
+                    >
+                        <ListTree size={18} />
+                    </button>
                     {/* プレビュー切り替えボタン (PC) */}
                     <button
                         onClick={() => setMode(prev => prev === 'edit' ? 'preview' : 'edit')}
@@ -1311,6 +1334,18 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                     </div>
                 )}
             </div>
+            ) : mode === 'outline' ? (
+            <OutlineView
+                content={displayContent}
+                collapsed={outlineCollapsed}
+                setCollapsed={setOutlineCollapsed}
+                dragRef={outlineDragRef}
+                onJump={(line) => { setMode('edit'); setTimeout(() => cmRef.current?.jumpToLine?.(line), 80); }}
+                onMove={(from, target, delta) => {
+                    const next = moveOutlineBlock(displayContent, from, target, delta);
+                    if (next !== displayContent) { updateContent(next); }
+                }}
+            />
             ) : (
             <div 
                 className="reading-view w-full h-full px-6 pt-4 pb-12 prose prose-slate dark:prose-invert max-w-none transition-colors duration-200 flex-1 min-h-[200px] break-words"
@@ -1395,5 +1430,65 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
     </div>
   );
 };
+
+
+function OutlineView({ content, collapsed, setCollapsed, dragRef, onJump, onMove }: {
+  content: string;
+  collapsed: Set<number> | null;
+  setCollapsed: (s: Set<number>) => void;
+  dragRef: React.MutableRefObject<{ line: number; startX: number } | null>;
+  onJump: (line: number) => void;
+  onMove: (from: number, target: number, depthDelta: number) => void;
+}) {
+  const items = parseOutline(content);
+  // Initial state: list items with children start collapsed (first
+  // level only); headings start open.
+  const collapsedSet = collapsed ?? new Set(items.filter(i => i.kind === 'list' && i.hasChildren).map(i => i.line));
+  const visible = items.filter(item => !items.some(parent =>
+    parent.line < item.line && item.line < parent.endLine && collapsedSet.has(parent.line)));
+  const toggle = (line: number) => {
+    const next = new Set(collapsedSet);
+    if (next.has(line)) next.delete(line); else next.add(line);
+    setCollapsed(next);
+  };
+  return (
+    <div className="w-full flex-1 min-h-[200px] px-4 py-3 overflow-y-auto">
+      {visible.length === 0 && <div className="text-slate-400 text-sm px-2">見出しもリストもありません</div>}
+      {visible.map(item => (
+        <div
+          key={item.line}
+          draggable
+          onDragStart={(e) => { dragRef.current = { line: item.line, startX: e.clientX }; }}
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault();
+            const drag = dragRef.current;
+            if (!drag) return;
+            const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+            const after = e.clientY > rect.top + rect.height / 2;
+            const depthDelta = Math.round((e.clientX - drag.startX) / 24);
+            onMove(drag.line, after ? item.endLine : item.line, depthDelta);
+            dragRef.current = null;
+          }}
+          className="flex items-center gap-1 py-1 px-2 rounded hover:bg-gray-100 dark:hover:bg-slate-800 cursor-pointer select-none"
+          style={{ marginLeft: `${(item.kind === 'heading' ? (item.level - 1) : item.level + 1) * 18}px` }}
+          onClick={() => onJump(item.line)}
+        >
+          {item.hasChildren ? (
+            <button
+              className="shrink-0 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+              onClick={(e) => { e.stopPropagation(); toggle(item.line); }}
+            >
+              {collapsedSet.has(item.line) ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+            </button>
+          ) : <span className="w-[14px] shrink-0" />}
+          <span className={`truncate ${item.kind === 'heading' ? 'font-bold text-slate-800 dark:text-slate-100' : 'text-slate-600 dark:text-slate-300'}`}>
+            {item.kind === 'heading' ? '#'.repeat(item.level) + ' ' : '- '}{item.text}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export default Editor;

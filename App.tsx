@@ -388,7 +388,7 @@ export default function App() {
   const [sidebarVisible, setSidebarVisible] = useState(uiSettings.sidebarVisible ?? true);
   // Edit/preview mode is per pane (not per Editor instance), so it survives
   // note switches while Editor itself remounts per note.
-  const [paneModes, setPaneModes] = useState<('edit' | 'preview')[]>(['edit', 'edit']);
+  const [paneModes, setPaneModes] = useState<('edit' | 'preview' | 'outline')[]>(['edit', 'edit']);
   // Bumped on explicit All Notes opens so the grid starts at the top;
   // back/forward returns keep the saved scroll position.
   const [gridResetSeq, setGridResetSeq] = useState<number[]>([0, 0]);
@@ -1536,7 +1536,6 @@ export default function App() {
     if (panes[1] !== null) {
       setPanes([panes[0], null]);
       setActivePaneIndex(0);
-      setSplitRatio(0.5);
     } else {
       setPanes([panes[0], panes[0]]); 
       setHistory((prev: PaneHistory[]) => {
