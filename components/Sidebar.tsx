@@ -708,6 +708,30 @@ const Sidebar: React.FC<SidebarProps> = ({
   onOpenGrid,
   onOpenDaily, dragOffset, backdropProgress }) => {
   const [search, setSearch] = React.useState('');
+  const [bookmarkHeight, setBookmarkHeight] = React.useState<number>(() => {
+    const v = Number(localStorage.getItem('rhizonote_bookmark_height'));
+    return v > 0 ? v : 0;
+  });
+  const startBookmarkResize = (clientY: number) => {
+    const startHeight = bookmarkHeight || Math.min(window.innerHeight * 0.3, 200);
+    const move = (y: number) => {
+      const h = Math.max(60, Math.min(window.innerHeight * 0.7, startHeight + (y - clientY)));
+      setBookmarkHeight(h);
+      localStorage.setItem('rhizonote_bookmark_height', String(h));
+    };
+    const mouseMove = (e: MouseEvent) => move(e.clientY);
+    const touchMove = (e: TouchEvent) => move(e.touches[0].clientY);
+    const up = () => {
+      window.removeEventListener('mousemove', mouseMove);
+      window.removeEventListener('touchmove', touchMove);
+      window.removeEventListener('mouseup', up);
+      window.removeEventListener('touchend', up);
+    };
+    window.addEventListener('mousemove', mouseMove);
+    window.addEventListener('touchmove', touchMove);
+    window.addEventListener('mouseup', up);
+    window.addEventListener('touchend', up);
+  };
   // Search runs on Enter (not while IME composition is confirming).
   const [committedSearch, setCommittedSearch] = React.useState('');
   const [trashOpen, setTrashOpen] = React.useState(false);
@@ -849,7 +873,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             </div>
 
             {bookmarkedNotes.length > 0 && !isSearching && (
-              <div className="shrink-0 max-h-[30vh] overflow-y-auto border-b border-gray-200 dark:border-slate-800 p-2">
+              <div className="shrink-0 overflow-y-auto border-b border-gray-200 dark:border-slate-800 p-2" style={bookmarkHeight ? { height: bookmarkHeight } : { maxHeight: '30vh' }}>
                 <div className="px-3 py-1 text-xs md:text-[10px] font-mono font-normal text-slate-500 dark:text-slate-600 uppercase tracking-wider mb-1 flex items-center gap-1 sticky top-0 bg-gray-50 dark:bg-slate-900 z-10">
                     <Bookmark size={12} className="md:w-[10px] md:h-[10px]" /> Bookmarks
                 </div>
@@ -869,8 +893,15 @@ const Sidebar: React.FC<SidebarProps> = ({
                 ))}
               </div>
             )}
+            {bookmarkedNotes.length > 0 && !isSearching && (
+              <div
+                className="h-2 shrink-0 cursor-row-resize touch-none hover:bg-emerald-500/40"
+                onMouseDown={(e) => startBookmarkResize(e.clientY)}
+                onTouchStart={(e) => startBookmarkResize(e.touches[0].clientY)}
+              />
+            )}
 
-            <div 
+            <div
             className="flex-1 overflow-y-auto p-2" 
             onDragOver={(e) => e.preventDefault()} 
             onDrop={handleRootDrop}
