@@ -1320,13 +1320,14 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
 };
 
 
-export function OutlineView({ content, collapsed, setCollapsed, dragRef, onJump, onMove }: {
+export function OutlineView({ content, collapsed, setCollapsed, dragRef, onJump, onMove, compact }: {
   content: string;
   collapsed: Set<number> | null;
   setCollapsed: (s: Set<number>) => void;
   dragRef: React.MutableRefObject<{ line: number; startX: number } | null>;
   onJump: (line: number) => void;
   onMove: (from: number, target: number, depthDelta: number) => void;
+  compact?: boolean;
 }) {
   const items = parseOutline(content);
   const [dropHint, setDropHint] = React.useState<{ line: number; after: boolean; depthDelta: number } | null>(null);
@@ -1353,7 +1354,7 @@ export function OutlineView({ content, collapsed, setCollapsed, dragRef, onJump,
     setCollapsed(next);
   };
   return (
-    <div ref={containerRef} className="w-full flex-1 min-h-[200px] px-1 py-2 overflow-y-auto">
+    <div ref={containerRef} className={`w-full flex-1 min-h-[200px] py-2 overflow-y-auto ${compact ? 'px-0 text-sm' : 'px-1'}`}>
       {visible.length === 0 && <div className="text-slate-400 text-sm px-2">見出しもリストもありません</div>}
       {visible.map(item => (
         <React.Fragment key={item.line}>

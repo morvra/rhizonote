@@ -202,7 +202,7 @@ function OutlinePart({ activeNote, onJumpLine, onMoveOutline }: Props) {
   return (
     <div className="flex flex-col h-full">
       <PartTitle>アウトライン</PartTitle>
-      <OutlineView content={activeNote.content} collapsed={collapsed} setCollapsed={setCollapsed}
+      <OutlineView compact content={activeNote.content} collapsed={collapsed} setCollapsed={setCollapsed}
         dragRef={dragRef} onJump={onJumpLine}
         onMove={(from, target, delta) => {
           import('../utils/outline').then(({ moveOutlineBlock }) => {
