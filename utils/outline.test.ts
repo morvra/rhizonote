@@ -17,3 +17,11 @@ describe('outline', () => {
     expect(moveOutlineBlock(content, 2, 0, 0)).toBe('# B\nbody b\n\n# A\nbody a');
   });
 });
+
+describe('numbered lists', () => {
+  it('parses and moves numbered items', () => {
+    const items = parseOutline('1. one\n2. two\n');
+    expect(items.map(i => i.text)).toEqual(['one', 'two']);
+    expect(moveOutlineBlock('1. one\n2. two\n', 0, 2, 0)).toBe('2. two\n1. one\n');
+  });
+});

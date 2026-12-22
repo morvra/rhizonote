@@ -1443,6 +1443,16 @@ function OutlineView({ content, collapsed, setCollapsed, dragRef, onJump, onMove
 }) {
   const items = parseOutline(content);
   const [dropHint, setDropHint] = React.useState<{ line: number; after: boolean; depthDelta: number } | null>(null);
+  const containerRef = React.useRef<HTMLDivElement>(null);
+  const depthDeltaAt = (clientX: number, dragLine: number) => {
+    const dragItem = items.find(i => i.line === dragLine);
+    const container = containerRef.current;
+    if (!dragItem || !container) return 0;
+    const x = clientX - container.getBoundingClientRect().left - 16;
+    const targetLevel = Math.max(0, Math.round(x / 18) - 1);
+    const currentLevel = dragItem.kind === 'heading' ? dragItem.level - 1 : dragItem.level;
+    return targetLevel - currentLevel;
+  };
   // Initial state: list items with children start collapsed (first
   // level only); headings start open.
   const collapsedSet = collapsed ?? new Set(items.filter(i => i.kind === 'list' && i.hasChildren).map(i => i.line));
@@ -1454,7 +1464,7 @@ function OutlineView({ content, collapsed, setCollapsed, dragRef, onJump, onMove
     setCollapsed(next);
   };
   return (
-    <div className="w-full flex-1 min-h-[200px] px-4 py-3 overflow-y-auto">
+    <div ref={containerRef} className="w-full flex-1 min-h-[200px] px-4 py-3 overflow-y-auto">
       {visible.length === 0 && <div className="text-slate-400 text-sm px-2">見出しもリストもありません</div>}
       {visible.map(item => (
         <React.Fragment key={item.line}>
@@ -1472,7 +1482,7 @@ function OutlineView({ content, collapsed, setCollapsed, dragRef, onJump, onMove
             setDropHint({
               line: item.line,
               after: e.clientY > rect.top + rect.height / 2,
-              depthDelta: Math.round((e.clientX - drag.startX) / 24),
+              depthDelta: depthDeltaAt(e.clientX, drag.line),
             });
           }}
           onDragEnd={() => setDropHint(null)}
@@ -1483,7 +1493,7 @@ function OutlineView({ content, collapsed, setCollapsed, dragRef, onJump, onMove
             if (!drag) return;
             const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
             const after = e.clientY > rect.top + rect.height / 2;
-            const depthDelta = Math.round((e.clientX - drag.startX) / 24);
+            const depthDelta = depthDeltaAt(e.clientX, drag.line);
             onMove(drag.line, after ? item.endLine : item.line, depthDelta);
             dragRef.current = null;
           }}
@@ -1500,7 +1510,7 @@ function OutlineView({ content, collapsed, setCollapsed, dragRef, onJump, onMove
             </button>
           ) : <span className="w-[14px] shrink-0" />}
           <span className={`truncate ${item.kind === 'heading' ? 'font-bold text-slate-800 dark:text-slate-100' : 'text-slate-600 dark:text-slate-300'}`}>
-            {item.kind === 'heading' ? '#'.repeat(item.level) + ' ' : '- '}{item.text}
+            {item.kind === 'heading' ? '#'.repeat(item.level) + ' ' : (item.marker || '-') + ' '}{item.text}
           </span>
           {dropHint?.line === item.line && dropHint.depthDelta !== 0 && (
             <span className="ml-2 text-xs text-emerald-600 dark:text-emerald-400 shrink-0">

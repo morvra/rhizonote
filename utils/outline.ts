@@ -6,6 +6,7 @@ export interface OutlineItem {
   level: number;       // heading level or list depth
   text: string;
   hasChildren: boolean;
+  marker?: string;
 }
 
 export function parseOutline(content: string): OutlineItem[] {
@@ -17,9 +18,9 @@ export function parseOutline(content: string): OutlineItem[] {
       items.push({ line: i, endLine: lines.length, kind: 'heading', level: h[1].length, text: h[2], hasChildren: false });
       return;
     }
-    const l = line.match(/^(\s*)[-*]\s+(.*)/);
+    const l = line.match(/^(\s*)([-*]|\d+[.)])\s+(.*)/);
     if (l) {
-      items.push({ line: i, endLine: lines.length, kind: 'list', level: Math.floor(l[1].length / 2), text: l[2].replace(/^\[[ x]\]\s*/, ''), hasChildren: false });
+      items.push({ line: i, endLine: lines.length, kind: 'list', level: Math.floor(l[1].length / 2), text: l[3].replace(/^\[[ x]\]\s*/, ''), hasChildren: false, marker: l[2] });
     }
   });
   // Block ranges: heading until next heading of same/higher level;
