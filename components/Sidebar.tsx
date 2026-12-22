@@ -817,13 +817,6 @@ const Sidebar: React.FC<SidebarProps> = ({
                 >
                     <FolderIcon size={18} className="md:w-4 md:h-4" />
                 </button>
-                <button
-                    onClick={onCreateNote}
-                    className="p-2 md:p-1.5 bg-indigo-600 text-white rounded hover:bg-indigo-500 transition-colors shadow-sm"
-                    title="New Note"
-                >
-                    <Plus size={18} className="md:w-4 md:h-4" />
-                </button>
                 </div>
             </div>
             <div className="relative">
