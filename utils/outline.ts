@@ -66,5 +66,24 @@ export function moveOutlineBlock(content: string, fromLine: number, targetLine: 
   const rest = [...lines.slice(0, item.line), ...lines.slice(item.endLine)];
   let insertAt = targetLine > item.line ? targetLine - (item.endLine - item.line) : targetLine;
   insertAt = Math.max(0, Math.min(insertAt, rest.length));
-  return [...rest.slice(0, insertAt), ...block, ...rest.slice(insertAt)].join('\n');
+  const moved = [...rest.slice(0, insertAt), ...block, ...rest.slice(insertAt)];
+  return renumberLists(moved).join('\n');
+}
+
+// Renumber consecutive numbered-list items at each indent level,
+// keeping each group's starting number.
+function renumberLists(lines: string[]): string[] {
+  const counters = new Map<number, number>();
+  return lines.map(line => {
+    const m = line.match(/^(\s*)(\d+)([.)])(\s+.*)$/);
+    if (!m) {
+      if (line.trim()) counters.clear();
+      return line;
+    }
+    const indent = m[1].length;
+    for (const key of [...counters.keys()]) if (key > indent) counters.delete(key);
+    const next = counters.has(indent) ? counters.get(indent)! + 1 : parseInt(m[2], 10);
+    counters.set(indent, next);
+    return `${m[1]}${next}${m[3]}${m[4]}`;
+  });
 }
