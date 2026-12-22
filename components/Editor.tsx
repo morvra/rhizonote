@@ -1499,7 +1499,7 @@ export function OutlineView({ content, collapsed, setCollapsed, dragRef, onJump,
             dragRef.current = null;
           }}
           className="flex items-center gap-1 py-1 px-2 rounded hover:bg-gray-100 dark:hover:bg-slate-800 cursor-pointer select-none"
-          style={{ marginLeft: `${(item.kind === 'heading' ? (item.level - 1) : item.level) * 14}px` }}
+          style={{ marginLeft: `${(item.kind === 'heading' ? (item.level - 1) : item.level + 1) * 18}px` }}
           onClick={() => onJump(item.line)}
         >
           {item.hasChildren ? (
@@ -1511,7 +1511,7 @@ export function OutlineView({ content, collapsed, setCollapsed, dragRef, onJump,
             </button>
           ) : <span className="w-[14px] shrink-0" />}
           <span className={`truncate ${item.kind === 'heading' ? 'font-bold text-slate-800 dark:text-slate-100' : 'text-slate-600 dark:text-slate-300'}`}>
-            {item.kind === 'heading' ? '#'.repeat(item.level) + ' ' : (item.marker || '-') + ' '}{item.text}
+            {item.kind === 'heading' ? '' : (item.marker || '-') + ' '}{item.text}
           </span>
           {dropHint?.line === item.line && dropHint.depthDelta !== 0 && (
             <span className="ml-2 text-xs text-emerald-600 dark:text-emerald-400 shrink-0">

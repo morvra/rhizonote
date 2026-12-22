@@ -66,7 +66,7 @@ export default function RightSidebar(props: Props) {
       style={{ width: `min(${settings.width}px, 85vw)`, ...(props.dragOffset !== null && props.dragOffset !== undefined ? { transform: `translateX(${props.dragOffset}px)`, transition: 'none' } : {}) }}>
       <div className="absolute left-0 top-0 bottom-0 w-1 cursor-col-resize hover:bg-emerald-500/50 z-10"
         onMouseDown={(e) => { dragRef.current = { kind: 'width', start: e.clientX, value: settings.width }; }} />
-      <div className="flex items-center justify-between px-3 h-[44px] shrink-0 border-b border-gray-200 dark:border-slate-800">
+      <div className="flex items-center justify-between px-3 h-[45px] shrink-0 border-b border-gray-200 dark:border-slate-800">
         <span />
         <button className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200" onClick={() => setShowSettings(!showSettings)} title="表示設定">
           <Settings2 size={16} />
@@ -136,7 +136,7 @@ function CalendarPart({ dailyTitles, onOpenDaily, activeNote }: Props) {
         <span className="text-sm font-bold">{year}年{month + 1}月</span>
         <button className="p-1 text-slate-400" onClick={() => setCursor(new Date(year, month + 1, 1))}><ChevronRight size={16} /></button>
       </div>
-      <div className="grid grid-cols-7 px-2 pb-2 text-center" style={{ fontSize: 'clamp(12px, 4.5cqw, 16px)', gridTemplateRows: `auto repeat(${Math.ceil((firstDay + days) / 7)}, minmax(28px, 36px))` }}>
+      <div className="grid grid-cols-7 px-2 pb-2 text-center" style={{ fontSize: 'clamp(11px, 4cqw, 14px)', gridTemplateRows: `auto repeat(${Math.ceil((firstDay + days) / 7)}, minmax(22px, 30px))` }}>
         {['日', '月', '火', '水', '木', '金', '土'].map(d => <div key={d} className="py-1 text-xs text-slate-400">{d}</div>)}
         {Array.from({ length: firstDay }).map((_, i) => <div key={`e${i}`} />)}
         {Array.from({ length: days }).map((_, i) => {
