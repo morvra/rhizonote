@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Note } from '../types';
 import { db } from '../db';
 import { getLinkIndex } from '../utils/linkIndex';
-import { OutlineView, NoteCard } from './Editor';
+import { OutlineView } from './Editor';
+import { computeRelated } from '../utils/related';
 import { ChevronLeft, ChevronRight, Settings2 } from 'lucide-react';
 
 export type SidebarPart = 'calendar' | 'todo' | 'outline' | 'related' | 'none';
@@ -23,6 +24,7 @@ interface Props {
   dailyTitles: Set<string>;
   onOpenDaily: (date: Date) => void;
   onOpenNote: (id: string, line?: number) => void;
+  onLinkTitle: (title: string) => void;
   onJumpLine: (line: number) => void;
   onMoveOutline: (content: string) => void;
   dragOffset?: number | null;
@@ -212,23 +214,28 @@ function OutlinePart({ activeNote, onJumpLine, onMoveOutline }: Props) {
   );
 }
 
-function RelatedPart({ notes, activeNote, onOpenNote }: Props) {
+function RelatedPart({ notes, activeNote, onOpenNote, onLinkTitle }: Props) {
   if (!activeNote) return <div><PartTitle>関連リンク</PartTitle></div>;
-  const index = getLinkIndex(notes, activeNote.id, activeNote.content);
-  const outgoing = (index.linksById.get(activeNote.id) || [])
-    .map(t => index.noteByTitle.get(t)).filter((n): n is Note => !!n && n.id !== activeNote.id);
-  const backlinks = (index.backlinkIdsByTitle.get(activeNote.title) || [])
-    .map(id => index.noteById.get(id)).filter((n): n is Note => !!n && n.id !== activeNote.id);
-  const seen = new Set<string>();
-  const all = [...outgoing, ...backlinks].filter(n => !seen.has(n.id) && seen.add(n.id));
+  const { direct, hubs } = computeRelated(notes, activeNote);
+  const row = (n: Note, key: string) => (
+    <button key={key} className="flex w-full items-baseline gap-2 text-left px-2 py-1 rounded hover:bg-gray-100 dark:hover:bg-slate-800"
+      onClick={() => n.isGhost ? onLinkTitle(n.title) : onOpenNote(n.id)}>
+      <span className={`text-sm truncate ${n.isGhost ? 'text-red-500' : 'font-medium'}`}>{n.title}</span>
+      {!n.isGhost && <span className="text-xs text-slate-400 truncate flex-1">{n.content.replace(/[#>*\[\]-]/g, '').replace(/\s+/g, ' ').slice(0, 60)}</span>}
+    </button>
+  );
   return (
     <div>
-      <PartTitle>関連リンク ({all.length})</PartTitle>
-      <div className="px-3 pb-3 grid grid-cols-1 gap-3">
-        {all.map(n => (
-          <NoteCard key={n.id} note={n} onLinkClick={() => onOpenNote(n.id)} />
-        ))}
+      <PartTitle>関連リンク ({direct.length})</PartTitle>
+      <div className="px-1 pb-2">
+        {direct.map(({ note }) => row(note, note.id))}
       </div>
+      {Object.entries(hubs).map(([hub, list]) => (
+        <div key={hub}>
+          <div className="px-3 pt-2 pb-1 text-xs font-bold text-slate-400">via {hub} ({list.length})</div>
+          <div className="px-1 pb-2">{list.map(n => row(n, `${hub}-${n.id}`))}</div>
+        </div>
+      ))}
     </div>
   );
 }

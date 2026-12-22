@@ -2241,6 +2241,7 @@ export default function App() {
               activeNote={getNoteById(panes[activePaneIndex]) || null}
               dailyTitles={new Set(notes.filter(n => !n.deletedAt && /^\d{4}-\d{2}-\d{2}$/.test(n.title)).map(n => n.title))}
               onOpenDaily={(date) => { handleOpenDailyDate(date); if (window.innerWidth < 768) setRightSidebar(prev => ({ ...prev, open: false })); }}
+              onLinkTitle={(title) => handleLinkClick(title)}
               onOpenNote={(id, line) => { if (line !== undefined) setHighlightedLine({ noteId: id, lineIndex: line }); openNote(id); }}
               onJumpLine={(line) => {
                 const id = panes[activePaneIndex];

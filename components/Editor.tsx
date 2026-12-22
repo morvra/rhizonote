@@ -19,6 +19,7 @@ function cachedExtractLinks(note: Note, content: string): string[] {
 }
 import { extractLinks, renderMarkdown } from '../utils/markdown';
 import { getLinkIndex } from '../utils/linkIndex';
+import { computeRelated } from '../utils/related';
 import { parseOutline, moveOutlineBlock } from '../utils/outline';
 import { sanitizeNoteHtml } from '../utils/sanitize';
 import { getEditorSession, saveEditorSessionScroll } from '../utils/editorSession';
@@ -547,122 +548,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
   }, [displayTitle, allNotes, note.id]);
 
   // Network/Graph Data calculation - Use derived variables (analysisContent)
-  const networkData = useMemo<{ direct: { note: Note; direction: LinkDirection }[]; hubs: Record<string, Note[]> }>(() => {
-      const activeAllNotes = allNotes.filter(n => !n.deletedAt);
-      const currentTitle = analysisTitle;
-      const currentId = note.id;
-      
-      const index = getLinkIndex(allNotes, currentId, analysisContent);
-      const getLinksFromMap = (n: Note) => index.linksById.get(n.id) || [];
-      const noteByTitle = index.noteByTitle;
-      const backlinkNotesFor = (title: string) => (index.backlinkIdsByTitle.get(title) || [])
-          .map(id => index.noteById.get(id)).filter((n): n is Note => !!n);
-
-      // 1. Outgoing (using the debounced content of current note)
-      const rawLinks = getLinksFromMap({ ...note, id: currentId, content: analysisContent } as Note);
-      const outgoingNotes: Note[] = [];
-      const seenIds = new Set<string>(); // 重復防止用
-      seenIds.add(currentId); // 自分自身は除外
-
-      rawLinks.forEach(linkTitle => {
-          let target = noteByTitle.get(linkTitle);
-          
-          if (target) {
-              if (!seenIds.has(target.id)) {
-                  outgoingNotes.push(target);
-                  seenIds.add(target.id);
-              }
-          } else {
-              // Ghost (まだ存在しないノート) の場合
-              const alreadyAdded = outgoingNotes.some(n => n.title === linkTitle);
-              if (!alreadyAdded) {
-                  const ghost: Note = {
-                      id: `ghost-${linkTitle}`,
-                      folderId: null,
-                      title: linkTitle,
-                      content: 'Missing Note',
-                      isGhost: true,
-                      updatedAt: Date.now(),
-                      createdAt: Date.now(),
-                      isBookmarked: false
-                  };
-                  outgoingNotes.push(ghost);
-                  seenIds.add(ghost.id);
-              }
-          }
-      });
-
-      // 2. Backlinks (using pre-calculated map)
-      const backlinkAll = backlinkNotesFor(currentTitle).filter(n => n.id !== currentId);
-      const backlinkTitles = new Set(backlinkAll.map(n => n.title));
-      const backlinkNotes = backlinkAll
-          .filter(n => !seenIds.has(n.id)) // 既にOutgoingにあるものは相互としてそちらで出す
-          .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-
-      // 3. Direct References の完成（方向付き: out=無印 / in=バックリンク / mutual=相互）
-      const sortedDirectNotes = [
-          ...outgoingNotes.map(note => ({
-              note,
-              direction: (!note.isGhost && backlinkTitles.has(note.title) ? 'mutual' : 'out') as LinkDirection,
-          })),
-          ...backlinkNotes.map(note => ({ note, direction: 'in' as LinkDirection })),
-      ];
-
-      // 4. Hubs (Related Via) の計算
-      const hubs: Record<string, Note[]> = {};
-
-      const directTitles = new Set(sortedDirectNotes.map(d => d.note.title));
-      const assignedTitles = new Set<string>();
-      sortedDirectNotes.forEach(({ note: neighbor }) => {
-          const relatedNotes: Note[] = [];
-
-          if (neighbor.isGhost) {
-              // Ghostの場合
-              const siblings = backlinkNotesFor(neighbor.title).filter(n => n.id !== currentId);
-              relatedNotes.push(...siblings);
-
-          } else {
-              // 実在ノートの場合: 
-              // A (Current) <-> B (Neighbor) <-> C (Related)
-              
-              // パターン1: Neighbor -> C
-              const neighborLinks = getLinksFromMap(neighbor);
-              neighborLinks.forEach(link => {
-                  if (link === currentTitle) return; 
-                  if (link === neighbor.title) return;
-
-                  const target = noteByTitle.get(link);
-                  if (target && target.id !== currentId) {
-                      relatedNotes.push(target);
-                  }
-              });
-
-              // パターン2: C -> Neighbor
-              const incoming = backlinkNotesFor(neighbor.title).filter(n => n.id !== currentId && n.id !== neighbor.id);
-              relatedNotes.push(...incoming);
-          }
-
-          if (relatedNotes.length > 0) {
-              // 同じノートは関連リンク全体で1回だけ出す。
-              // Directと重なるもの・他グループに出たものは出さない（最初のグループだけ）。
-              // ゴースト見出し（AとBが[[X]]を共有）でも同じで、Bがまだ
-              // どこにも出ていなければvia Xに出る。
-              const unique = relatedNotes
-                  .filter(n => !n.isGhost && !directTitles.has(n.title) && !assignedTitles.has(n.title))
-                  .filter((n, i, self) => i === self.findIndex(s2 => s2.title === n.title))
-                  .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-              unique.forEach(n => assignedTitles.add(n.title));
-              if (unique.length > 0) {
-                  hubs[neighbor.title] = unique;
-              }
-          }
-      });
-
-      return {
-          direct: sortedDirectNotes,
-          hubs: hubs
-      };
-  }, [analysisContent, analysisTitle, allNotes, note.id]);
+  const networkData = useMemo(() => computeRelated(allNotes, note, analysisContent, analysisTitle), [analysisContent, analysisTitle, allNotes, note]);
 
   const linkCandidates = useMemo(() => {
     const candidates = [...allNotes];
