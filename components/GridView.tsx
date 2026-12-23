@@ -74,7 +74,7 @@ const NoteCard: React.FC<{
   return (
     <div
         onClick={onSelect}
-        className="note-grid-card group relative bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl overflow-hidden cursor-pointer hover:shadow-lg hover:border-indigo-300 dark:hover:border-indigo-700 transition-all duration-200 flex flex-col h-[176px] md:h-[200px]"
+        className="note-grid-card group relative bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl overflow-hidden cursor-pointer hover:shadow-lg hover:border-indigo-300 dark:hover:border-indigo-700 transition-all duration-200 flex flex-col aspect-[4/5]"
     >
         {note.isPublished && (
             <span className="absolute top-2 right-2 text-emerald-600 dark:text-emerald-400" title="Published">
@@ -105,14 +105,14 @@ const NoteCard: React.FC<{
                   </div>
                 )}
               </div>
-            ) : (
-              <p className={`text-xs text-slate-500 dark:text-slate-400 leading-relaxed break-words ${thumbnail ? (titleTwoLines ? 'line-clamp-1' : 'line-clamp-2') : 'line-clamp-5 md:line-clamp-6'}`}>
+            ) : thumbnail ? null : (
+              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed break-words line-clamp-5 md:line-clamp-6">
                   {snippet || <span className="italic opacity-50">No content</span>}
               </p>
             )}
         </div>
         {thumbnail ? (
-             <div className="h-20 w-full bg-gray-100 dark:bg-slate-950 shrink-0 relative overflow-hidden mt-auto">
+             <div className="h-1/2 w-full bg-gray-100 dark:bg-slate-950 shrink-0 relative overflow-hidden mt-auto">
                 <img
                     src={thumbnail}
                     alt="thumbnail"
