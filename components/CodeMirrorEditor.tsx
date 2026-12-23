@@ -385,7 +385,7 @@ function buildDecorations(view: EditorView, ctx: DecorationContext): DecorationS
 
       const ytId = youtubeIdFromLine(text);
       if (ytId && !cursorOnLine) {
-        builder.add(line.from, line.to, Decoration.replace({ widget: new YoutubeWidget(ytId), block: true }));
+        builder.add(line.from, line.to, Decoration.replace({ widget: new YoutubeWidget(ytId) }));
         pos = line.to + 1;
         continue;
       }
