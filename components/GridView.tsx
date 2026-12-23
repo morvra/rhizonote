@@ -76,13 +76,9 @@ const NoteCard: React.FC<{
         onClick={onSelect}
         className="note-grid-card group relative bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl overflow-hidden cursor-pointer hover:shadow-lg hover:border-indigo-300 dark:hover:border-indigo-700 transition-all duration-200 flex flex-col aspect-square"
     >
-        {note.isPublished && (
-            <span className="absolute top-2 right-2 text-emerald-600 dark:text-emerald-400" title="Published">
-                <Globe size={14} />
-            </span>
-        )}
         <div className="p-3 flex flex-col flex-1 min-h-0 overflow-hidden">
-            <h3 ref={titleRef} className={`font-bold text-slate-800 dark:text-slate-200 text-sm mb-2 line-clamp-2 leading-normal group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors break-words shrink-0 ${note.isPublished ? 'pr-5' : ''}`}>
+            <h3 ref={titleRef} className={`font-bold text-slate-800 dark:text-slate-200 text-sm mb-2 line-clamp-2 leading-normal group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors break-words shrink-0`}>
+                {note.isPublished && <Globe size={13} className="inline-block align-[-2px] mr-1 text-emerald-600 dark:text-emerald-400" />}
                 {note.title || 'Untitled'}
             </h3>
             {matchingLines.length > 0 ? (
@@ -106,7 +102,7 @@ const NoteCard: React.FC<{
                 )}
               </div>
             ) : thumbnail ? null : (
-              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed break-words line-clamp-5 md:line-clamp-6">
+              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed break-words line-clamp-4 md:line-clamp-5">
                   {snippet || <span className="italic opacity-50">No content</span>}
               </p>
             )}
@@ -116,7 +112,7 @@ const NoteCard: React.FC<{
                 <img
                     src={thumbnail}
                     alt="thumbnail"
-                    className="w-full h-full object-cover opacity-90 group-hover:opacity-100 group-hover:scale-105 transition-all duration-500"
+                    className="w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-all duration-500"
                     loading="lazy"
                     onError={(e) => {
                         (e.target as HTMLImageElement).style.display = 'none';
@@ -149,7 +145,7 @@ const SearchResultRow: React.FC<{
           <Globe size={14} />
         </span>
       )}
-      <h3 className={`font-bold text-slate-800 dark:text-slate-200 text-sm mb-1 break-words ${note.isPublished ? 'pr-5' : ''}`}>
+      <h3 className={`font-bold text-slate-800 dark:text-slate-200 text-sm mb-1 break-words`}>
         {note.title || 'Untitled'}
       </h3>
       {shown.map((line) => {
@@ -438,7 +434,7 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
                             ))}
                         </div>
                     ) : (
-                        <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+                        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
                             {pinnedNotes.map(renderCard)}
                         </div>
                     )}
@@ -457,7 +453,7 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
                     ))}
                 </div>
             ) : (
-                <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 max-w-7xl mx-auto">
+                <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 max-w-7xl mx-auto">
                     {restNotes.map(renderCard)}
                 </div>
             )}
