@@ -1334,7 +1334,7 @@ function renderOutlineInline(text: string, existingTitles?: Set<string>): React.
       const title = m[1].split('|')[0];
       const exists = !existingTitles || existingTitles.has(title);
       parts.push(
-        <span key={key++} className={exists ? 'text-[#4c7036] dark:text-[#96c188]' : 'text-[#c0392b]'} style={{ textDecoration: 'underline dashed', textUnderlineOffset: '3px' }}>
+        <span key={key++} className={exists ? 'text-[#4c7036] dark:text-[#96c188]' : 'text-[#c0392b]'} style={{ borderBottom: `1px dashed ${exists ? 'var(--rz-accent-2, #96c188)' : '#c0392b'}` }}>
           [[{m[1]}]]
         </span>
       );
