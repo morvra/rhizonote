@@ -761,6 +761,65 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
         { decorations: (plugin) => plugin.decorations },
       );
 
+
+      // Cosense-style list input: Space at line start inserts "- ";
+      // Space at content start indents one level (2 spaces at line head);
+      // Backspace at content start outdents, then removes the marker.
+      const cosenseSpace = (view: EditorView): boolean => {
+        if (view.composing) return false;
+        const { state } = view;
+        const sel = state.selection.main;
+        if (sel.from !== sel.to) return false;
+        const line = state.doc.lineAt(sel.head);
+        const col = sel.head - line.from;
+        const listMatch = line.text.match(/^( *)([-*]|\d+\.)( +)(\[[ x]\] )?/);
+        if (listMatch) {
+          const contentStart = listMatch[0].length;
+          if (col !== contentStart) return false;
+          view.dispatch({
+            changes: { from: line.from, insert: '  ' },
+            selection: { anchor: sel.head + 2 },
+          });
+          return true;
+        }
+        if (col === 0) {
+          view.dispatch({
+            changes: { from: line.from, insert: '- ' },
+            selection: { anchor: line.from + 2 },
+          });
+          return true;
+        }
+        return false;
+      };
+      const cosenseBackspace = (view: EditorView): boolean => {
+        if (view.composing) return false;
+        const { state } = view;
+        const sel = state.selection.main;
+        if (sel.from !== sel.to) return false;
+        const line = state.doc.lineAt(sel.head);
+        const col = sel.head - line.from;
+        const listMatch = line.text.match(/^( *)([-*]|\d+\.)( +)(\[[ x]\] )?/);
+        if (!listMatch || col !== listMatch[0].length) return false;
+        const indent = listMatch[1].length;
+        if (indent >= 2) {
+          view.dispatch({
+            changes: { from: line.from, to: line.from + 2, insert: '' },
+            selection: { anchor: sel.head - 2 },
+          });
+        } else if (indent === 1) {
+          view.dispatch({
+            changes: { from: line.from, to: line.from + 1, insert: '' },
+            selection: { anchor: sel.head - 1 },
+          });
+        } else {
+          view.dispatch({
+            changes: { from: line.from, to: sel.head, insert: '' },
+            selection: { anchor: line.from },
+          });
+        }
+        return true;
+      };
+
       const enterListContinuation = (view: EditorView): boolean => {
         const { state } = view;
         const cursor = state.selection.main.head;
@@ -1021,6 +1080,8 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
             { key: 'Mod-ArrowDown', run: moveLineDown },
             { key: 'Tab', run: indentMore, shift: indentLess },
             { key: 'Enter', run: enterListContinuation },
+            { key: 'Space', run: cosenseSpace },
+            { key: 'Backspace', run: cosenseBackspace },
             { key: 'ArrowUp', run: moveVertical(false, false), shift: moveVertical(false, true) },
             { key: 'ArrowDown', run: moveVertical(true, false), shift: moveVertical(true, true) },
             ...foldKeymap,
