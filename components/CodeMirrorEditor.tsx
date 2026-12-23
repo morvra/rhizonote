@@ -317,7 +317,7 @@ class YoutubeWidget extends WidgetType {
   toDOM() {
     const wrap = document.createElement('div');
     wrap.className = 'cm-youtube-widget';
-    wrap.style.cssText = 'position:relative;aspect-ratio:16/9;max-width:640px;margin:4px 0';
+    wrap.style.cssText = 'position:relative;aspect-ratio:16/9;max-width:640px;margin:0;line-height:0';
     const iframe = document.createElement('iframe');
     iframe.src = `https://www.youtube-nocookie.com/embed/${this.videoId}`;
     iframe.title = 'YouTube';
@@ -385,6 +385,7 @@ function buildDecorations(view: EditorView, ctx: DecorationContext): DecorationS
 
       const ytId = youtubeIdFromLine(text);
       if (ytId && !cursorOnLine) {
+        builder.add(line.from, line.from, Decoration.line({ class: 'cm-image-line' }));
         builder.add(line.from, line.to, Decoration.replace({ widget: new YoutubeWidget(ytId) }));
         pos = line.to + 1;
         continue;
