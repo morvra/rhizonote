@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Search, Command, ArrowRight, CornerDownLeft, FileText } from 'lucide-react';
+import { Search, Command, ArrowRight, CornerDownLeft, FileText, Plus, StickyNote } from 'lucide-react';
 import { Note } from '../types';
 
 export interface CommandItem {
@@ -17,9 +17,11 @@ interface CommandPaletteProps {
   commands: CommandItem[];
   notes?: Note[];
   onSelectNote?: (id: string, query?: string) => void;
+  onCreateWithTitle?: (title: string) => void;
+  onQuickMemo?: (text: string) => void;
 }
 
-const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose, commands, notes, onSelectNote }) => {
+const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose, commands, notes, onSelectNote, onCreateWithTitle, onQuickMemo }) => {
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -65,8 +67,12 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose, comman
         cmd.label.toLowerCase().includes(query.toLowerCase()) ||
         (cmd.group && cmd.group.toLowerCase().includes(query.toLowerCase()))
     );
-    return [...noteCommands, ...staticMatches];
-  }, [commands, query, noteCommands]);
+    const inputActions: CommandItem[] = query.trim() ? [
+      ...(onCreateWithTitle ? [{ id: 'input-create', label: `「${query.trim()}」というタイトルで新規ノート`, icon: <Plus size={16} />, shortcut: 'Shift+Enter', group: 'Input', action: () => onCreateWithTitle(query.trim()) }] : []),
+      ...(onQuickMemo ? [{ id: 'input-memo', label: `「${query.trim()}」をクイックメモに送信`, icon: <StickyNote size={16} />, shortcut: 'Ctrl+Enter', group: 'Input', action: () => onQuickMemo(query.trim()) }] : []),
+    ] : [];
+    return [...noteCommands, ...staticMatches, ...inputActions];
+  }, [commands, query, noteCommands, onCreateWithTitle, onQuickMemo]);
 
   // Group commands for display
   const groupedCommands: { [key: string]: CommandItem[] } = {};
@@ -77,7 +83,7 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose, comman
   });
 
   // Define group order priority - Reordered: Notes -> Bookmarks -> Actions
-  const groupOrder = ['Notes', 'Bookmarks', 'Actions', 'View', 'Templates', 'Export', 'System'];
+  const groupOrder = ['Notes', 'Bookmarks', 'Actions', 'View', 'Templates', 'Export', 'System', 'Input'];
 
   // Sort groups based on priority, then alphabetical
   const sortedGroupKeys = Object.keys(groupedCommands).sort((a, b) => {
@@ -112,6 +118,14 @@ const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose, comman
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
         setSelectedIndex(prev => (prev - 1 + flatList.length) % flatList.length);
+      } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && query.trim() && onQuickMemo) {
+        e.preventDefault();
+        onQuickMemo(query.trim());
+        onClose();
+      } else if (e.key === 'Enter' && e.shiftKey && query.trim() && onCreateWithTitle) {
+        e.preventDefault();
+        onCreateWithTitle(query.trim());
+        onClose();
       } else if (e.key === 'Enter') {
         e.preventDefault();
         if (flatList[selectedIndex]) {

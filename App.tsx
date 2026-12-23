@@ -1103,6 +1103,7 @@ export default function App() {
     await db.notes.add(newNote);
     await updateTasksForNote(newNote);
     addUnsyncedId(newNote.id);
+    return newNote.id;
   };
 
   const handleOpenDailyDate = async (date: Date) => {
@@ -2006,9 +2007,11 @@ export default function App() {
         commands={commands} 
         notes={notes}
         onSelectNote={(id, query) => {
-             setHighlightedLine(null); // ハイライトをリセット
+             setHighlightedLine(null);
              openNote(id, query);
         }}
+        onCreateWithTitle={async (title) => { const id = await handleCreateSpecificNote(title, ''); if (id) openNoteForEditing(id, 'body', 'start'); }}
+        onQuickMemo={handleQuickMemo}
       />
 
       {swipeHint && (
