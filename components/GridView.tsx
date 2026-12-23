@@ -434,7 +434,7 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
                             ))}
                         </div>
                     ) : (
-                        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+                        <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(160px,1fr))]">
                             {pinnedNotes.map(renderCard)}
                         </div>
                     )}
@@ -453,7 +453,7 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
                     ))}
                 </div>
             ) : (
-                <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 max-w-7xl mx-auto">
+                <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(160px,1fr))] max-w-7xl mx-auto">
                     {restNotes.map(renderCard)}
                 </div>
             )}
