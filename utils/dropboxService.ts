@@ -309,7 +309,7 @@ export const syncDropboxData = async (
     
     // Download all remote files in chunks
     let dlCount = 0, skipCount = 0, noMatchCount = 0, emptyCount = 0;
-    const downloadChunks = chunkArray(remoteFileEntries, 10);
+    const downloadChunks = chunkArray(remoteFileEntries, 50);
     for (const batch of downloadChunks) {
         await Promise.all(batch.map(async (entry) => {
             try {
@@ -323,7 +323,7 @@ export const syncDropboxData = async (
                 else if (localMatch.content.trim() === '') emptyCount++;
                 const baseEntry = localMatch ? syncBase[localMatch.id] : undefined;
                 const revUnchanged = !!(baseEntry && entry.rev && baseEntry.rev === entry.rev);
-                if (localMatch && localMatch.content.trim() !== '' && (revUnchanged || (!baseEntry && localMatch.updatedAt >= (remoteTime - 2000)))) {
+                if (localMatch && (revUnchanged || (localMatch.content.trim() !== '' && !baseEntry && localMatch.updatedAt >= (remoteTime - 2000)))) {
                     // ダウンロードをスキップし、既存のローカル情報を「リモート情報」として仮登録
                     // これにより Step 5 のマージロジックで「リモートにファイルが存在する」ことを認識させます
                     const noteId = localMatch.id;
