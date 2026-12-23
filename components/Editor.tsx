@@ -1335,6 +1335,20 @@ export function OutlineView({ content, collapsed, setCollapsed, dragRef, onJump,
   const containerRef = React.useRef<HTMLDivElement>(null);
   const touchDragRef = React.useRef<{ line: number; startX: number; startY: number; active: boolean; timer: number } | null>(null);
   const suppressClickRef = React.useRef(false);
+  const dragClientYRef = React.useRef<number | null>(null);
+  React.useEffect(() => {
+    if (draggingLine === null) return;
+    const id = window.setInterval(() => {
+      const container = containerRef.current;
+      const y = dragClientYRef.current;
+      if (!container || y === null) return;
+      const rect = container.getBoundingClientRect();
+      const edge = 48;
+      if (y < rect.top + edge) container.scrollTop -= Math.max(2, (rect.top + edge - y) / 4);
+      else if (y > rect.bottom - edge) container.scrollTop += Math.max(2, (y - (rect.bottom - edge)) / 4);
+    }, 16);
+    return () => window.clearInterval(id);
+  }, [draggingLine]);
   const depthDeltaAt = (clientX: number, dragLine: number, startX?: number) => {
     // Relative horizontal movement: absolute position made depth jump
     // on narrow sidebars where the finger naturally sits far right.
@@ -1389,6 +1403,7 @@ export function OutlineView({ content, collapsed, setCollapsed, dragRef, onJump,
               return;
             }
             e.preventDefault();
+            dragClientYRef.current = e.touches[0].clientY;
             const el = document.elementFromPoint(e.touches[0].clientX, e.touches[0].clientY)?.closest('[data-outline-line]') as HTMLElement | null;
             if (el) {
               const rect = el.getBoundingClientRect();
@@ -1403,6 +1418,7 @@ export function OutlineView({ content, collapsed, setCollapsed, dragRef, onJump,
             const drag = touchDragRef.current;
             if (drag) window.clearTimeout(drag.timer);
             setDraggingLine(null);
+            dragClientYRef.current = null;
             touchDragRef.current = null;
             if (!drag?.active) return;
             suppressClickRef.current = true;
@@ -1437,8 +1453,8 @@ export function OutlineView({ content, collapsed, setCollapsed, dragRef, onJump,
             onMove(drag.line, after ? item.endLine : item.line, depthDelta);
             dragRef.current = null;
           }}
-          className={`flex items-center gap-1 py-1 px-2 rounded hover:bg-gray-100 dark:hover:bg-slate-800 cursor-pointer select-none ${draggingLine === item.line ? "bg-emerald-100 dark:bg-emerald-900/40 shadow-md scale-[1.02]" : ""}`}
-          style={{ marginLeft: `${(item.kind === 'heading' ? (item.level - 1) : item.level + 1) * 18}px` }}
+          className={`flex items-center gap-1 py-1 px-2 rounded [@media(hover:hover)]:hover:bg-gray-100 [@media(hover:hover)]:dark:hover:bg-slate-800 cursor-pointer select-none ${draggingLine === item.line ? "bg-emerald-100 dark:bg-emerald-900/40 shadow-md scale-[1.02]" : ""}`}
+          style={{ marginLeft: `${(item.kind === 'heading' ? (item.level - 1) : item.level + 1) * 18}px`, touchAction: draggingLine === item.line ? 'none' : 'pan-y' }}
           onClick={() => { if (!suppressClickRef.current) onJump(item.line); }}
         >
           {item.hasChildren ? (
