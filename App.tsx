@@ -736,8 +736,16 @@ export default function App() {
               pendingRenames,
               unsyncedNoteIds.current,
               showPublishFeature,
-              (() => { try { return JSON.parse(localStorage.getItem('rhizonote_sync_base') || '{}'); } catch { return {}; } })(),
-              (() => { try { return JSON.parse(localStorage.getItem('rhizonote_sync_state') || '{"cursor":null,"entries":{}}'); } catch { return { cursor: null, entries: {} }; } })()
+              (await (async () => {
+                  const row = await db.kv.get('sync_base').catch(() => undefined);
+                  if (row) return row.value;
+                  try { return JSON.parse(localStorage.getItem('rhizonote_sync_base') || '{}'); } catch { return {}; }
+              })()),
+              (await (async () => {
+                  const row = await db.kv.get('sync_state').catch(() => undefined);
+                  if (row) return row.value;
+                  try { return JSON.parse(localStorage.getItem('rhizonote_sync_state') || '{"cursor":null,"entries":{}}'); } catch { return { cursor: null, entries: {} }; }
+              })())
           );
           
           if (data) {
@@ -763,8 +771,8 @@ export default function App() {
               setDeletedPaths([]);
               setPendingRenames([]);
               
-              try { localStorage.setItem('rhizonote_sync_base', JSON.stringify(data.syncBase)); } catch { /* quota: base is an optimization */ }
-              try { localStorage.setItem('rhizonote_sync_state', JSON.stringify(data.syncState)); } catch { /* quota */ }
+              await db.kv.put({ key: 'sync_base', value: data.syncBase }).catch(() => {});
+              await db.kv.put({ key: 'sync_state', value: data.syncState }).catch(() => {});
               clearUnsyncedIds();
               setSyncStatus('success');
               setSyncMessage(`Synced at ${new Date().toLocaleTimeString()}. ${data.syncLog.length} changes. [${Object.entries(data.timings || {}).map(([k, v]) => `${k}:${v}ms`).join(' ')}]`);
