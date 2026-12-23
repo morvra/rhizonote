@@ -767,7 +767,7 @@ export default function App() {
               try { localStorage.setItem('rhizonote_sync_state', JSON.stringify(data.syncState)); } catch { /* quota */ }
               clearUnsyncedIds();
               setSyncStatus('success');
-              setSyncMessage(`Synced at ${new Date().toLocaleTimeString()}. ${data.syncLog.length} changes.`);
+              setSyncMessage(`Synced at ${new Date().toLocaleTimeString()}. ${data.syncLog.length} changes. [${Object.entries(data.timings || {}).map(([k, v]) => `${k}:${v}ms`).join(' ')}]`);
           }
       } catch (e) {
           console.error(e);

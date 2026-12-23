@@ -37,6 +37,7 @@ export interface SyncData {
   syncLog: string[]; // For UI feedback
   syncBase: SyncBase;
   syncState: SyncState;
+  timings: Record<string, number>;
 }
 
 export interface RenameOperation {
@@ -133,6 +134,13 @@ export const syncDropboxData = async (
   const dbx = getDropboxClient(auth);
 
   const log: string[] = [];
+  const timings: Record<string, number> = {};
+  let phaseStart = performance.now();
+  const markPhase = (name: string) => {
+    const now = performance.now();
+    timings[name] = Math.round(now - phaseStart);
+    phaseStart = now;
+  };
 
   try {
     // ==================== STEP 0: Process Explicit Operations ====================
@@ -184,6 +192,7 @@ export const syncDropboxData = async (
         }
     }
 
+    markPhase('step0');
     // ==================== STEP 1: Fetch Remote State ====================
     // Delta fetch via cursor when we have one: only changed entries
     // come back, applied onto the cached entry map. Any cursor error
@@ -241,6 +250,7 @@ export const syncDropboxData = async (
     const remoteFileEntries = entries.filter(e => e['.tag'] === 'file' && e.name.endsWith('.md'));
     const remoteFolderEntries = entries.filter(e => e['.tag'] === 'folder');
 
+    markPhase('list');
     // ==================== STEP 2: Reconstruct Remote Folder Structure ====================
     const mergedFolders = [...localFolders];
     
@@ -276,6 +286,7 @@ export const syncDropboxData = async (
         }
     });
 
+    markPhase('folders');
     // ==================== STEP 3: Download and Index All Remote Files ====================
     
     interface RemoteNoteData {
@@ -390,6 +401,7 @@ export const syncDropboxData = async (
         }));
     }
 
+    markPhase('download');
     // ==================== STEP 4: Detect and Clean Duplicates ====================
     
     const filesToDeleteFromRemote: string[] = [];
@@ -419,6 +431,7 @@ export const syncDropboxData = async (
         }
     });
 
+    markPhase('dedup');
     // ==================== STEP 5: Three-Way Merge Decision ====================
     const notesToUpload: Note[] = [];
     const notesToDownload: RemoteNoteData[] = [];
@@ -539,6 +552,7 @@ export const syncDropboxData = async (
     // Convert map to array for return
     const finalNotes = Array.from(finalNotesMap.values());
 
+    markPhase('merge');
     // ==================== STEP 6: Create Missing Remote Folders ====================
     
     const folderUploads: string[] = [];
@@ -573,6 +587,7 @@ export const syncDropboxData = async (
         }));
     }
 
+    markPhase('createFolders');
     // ==================== STEP 7: Execute Uploads ====================
     
     const ulChunks = chunkArray(notesToUpload, 5);
@@ -627,6 +642,7 @@ export const syncDropboxData = async (
         }));
     }
 
+    markPhase('upload');
     // ==================== STEP 8: Clean Up Stale Files ====================
     
     const allFilesToDelete = [...filesToDeleteFromRemote, ...staleRemotePaths];
@@ -648,6 +664,7 @@ export const syncDropboxData = async (
         }
     }
 
+    markPhase('cleanup');
     // ==================== STEP 9: Return Final State ====================
     
     const newSyncBase: SyncBase = {};
@@ -663,7 +680,8 @@ export const syncDropboxData = async (
         timestamp: Date.now(),
         syncLog: log,
         syncBase: newSyncBase,
-        syncState: nextSyncState
+        syncState: nextSyncState,
+        timings
     };
 
   } catch (error: any) {
