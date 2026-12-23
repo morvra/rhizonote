@@ -1331,17 +1331,16 @@ export function OutlineView({ content, collapsed, setCollapsed, dragRef, onJump,
 }) {
   const items = parseOutline(content);
   const [dropHint, setDropHint] = React.useState<{ line: number; after: boolean; depthDelta: number } | null>(null);
+  const [draggingLine, setDraggingLine] = React.useState<number | null>(null);
   const containerRef = React.useRef<HTMLDivElement>(null);
-  const touchDragRef = React.useRef<{ line: number; startX: number; startY: number; active: boolean } | null>(null);
+  const touchDragRef = React.useRef<{ line: number; startX: number; startY: number; active: boolean; timer: number } | null>(null);
   const suppressClickRef = React.useRef(false);
-  const depthDeltaAt = (clientX: number, dragLine: number) => {
-    const dragItem = items.find(i => i.line === dragLine);
-    const container = containerRef.current;
-    if (!dragItem || !container) return 0;
-    const x = clientX - container.getBoundingClientRect().left - 16;
-    const targetLevel = Math.max(0, Math.round(x / 18) - 1);
-    const currentLevel = dragItem.kind === 'heading' ? dragItem.level - 1 : dragItem.level;
-    return targetLevel - currentLevel;
+  const depthDeltaAt = (clientX: number, dragLine: number, startX?: number) => {
+    // Relative horizontal movement: absolute position made depth jump
+    // on narrow sidebars where the finger naturally sits far right.
+    if (startX === undefined) return 0;
+    const delta = Math.round((clientX - startX) / 36);
+    return Math.max(-3, Math.min(2, delta));
   };
   // Initial state: list items with children start collapsed (first
   // level only); headings start open.
@@ -1365,27 +1364,45 @@ export function OutlineView({ content, collapsed, setCollapsed, dragRef, onJump,
           data-outline-line={item.line}
           draggable
           onTouchStart={(e) => {
-            touchDragRef.current = { line: item.line, startX: e.touches[0].clientX, startY: e.touches[0].clientY, active: false };
+            const startX = e.touches[0].clientX;
+            const startY = e.touches[0].clientY;
+            const timer = window.setTimeout(() => {
+              if (touchDragRef.current?.line === item.line) {
+                touchDragRef.current.active = true;
+                touchDragRef.current.startX = startX;
+                touchDragRef.current.startY = startY;
+                setDraggingLine(item.line);
+              }
+            }, 400);
+            touchDragRef.current = { line: item.line, startX, startY, active: false, timer };
           }}
           onTouchMove={(e) => {
             const drag = touchDragRef.current;
             if (!drag) return;
-            const dx = e.touches[0].clientX - drag.startX;
             const dy = e.touches[0].clientY - drag.startY;
-            if (!drag.active && Math.abs(dy) < 24) return;
-            drag.active = true;
+            if (!drag.active) {
+              // Movement before long-press = scroll/tap, not drag.
+              if (Math.abs(dy) > 10 || Math.abs(e.touches[0].clientX - drag.startX) > 10) {
+                window.clearTimeout(drag.timer);
+                touchDragRef.current = null;
+              }
+              return;
+            }
+            e.preventDefault();
             const el = document.elementFromPoint(e.touches[0].clientX, e.touches[0].clientY)?.closest('[data-outline-line]') as HTMLElement | null;
             if (el) {
               const rect = el.getBoundingClientRect();
               setDropHint({
                 line: Number(el.dataset.outlineLine),
                 after: e.touches[0].clientY > rect.top + rect.height / 2,
-                depthDelta: depthDeltaAt(e.touches[0].clientX, drag.line),
+                depthDelta: depthDeltaAt(e.touches[0].clientX, drag.line, drag.startX),
               });
             }
           }}
           onTouchEnd={(e) => {
             const drag = touchDragRef.current;
+            if (drag) window.clearTimeout(drag.timer);
+            setDraggingLine(null);
             touchDragRef.current = null;
             if (!drag?.active) return;
             suppressClickRef.current = true;
@@ -1405,7 +1422,7 @@ export function OutlineView({ content, collapsed, setCollapsed, dragRef, onJump,
             setDropHint({
               line: item.line,
               after: e.clientY > rect.top + rect.height / 2,
-              depthDelta: depthDeltaAt(e.clientX, drag.line),
+              depthDelta: depthDeltaAt(e.clientX, drag.line, drag.startX),
             });
           }}
           onDragEnd={() => setDropHint(null)}
@@ -1416,11 +1433,11 @@ export function OutlineView({ content, collapsed, setCollapsed, dragRef, onJump,
             if (!drag) return;
             const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
             const after = e.clientY > rect.top + rect.height / 2;
-            const depthDelta = depthDeltaAt(e.clientX, drag.line);
+            const depthDelta = depthDeltaAt(e.clientX, drag.line, drag.startX);
             onMove(drag.line, after ? item.endLine : item.line, depthDelta);
             dragRef.current = null;
           }}
-          className="flex items-center gap-1 py-1 px-2 rounded hover:bg-gray-100 dark:hover:bg-slate-800 cursor-pointer select-none"
+          className={`flex items-center gap-1 py-1 px-2 rounded hover:bg-gray-100 dark:hover:bg-slate-800 cursor-pointer select-none ${draggingLine === item.line ? "bg-emerald-100 dark:bg-emerald-900/40 shadow-md scale-[1.02]" : ""}`}
           style={{ marginLeft: `${(item.kind === 'heading' ? (item.level - 1) : item.level + 1) * 18}px` }}
           onClick={() => { if (!suppressClickRef.current) onJump(item.line); }}
         >
