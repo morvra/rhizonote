@@ -775,7 +775,7 @@ export default function App() {
               await db.kv.put({ key: 'sync_state', value: data.syncState }).catch(() => {});
               clearUnsyncedIds();
               setSyncStatus('success');
-              setSyncMessage(`Synced at ${new Date().toLocaleTimeString()}. ${data.syncLog.length} changes. [${Object.entries(data.timings || {}).map(([k, v]) => `${k}:${v}ms`).join(' ')}]`);
+              setSyncMessage(`Synced at ${new Date().toLocaleTimeString()}. ${data.syncLog.length} changes. ${data.syncLog.filter(l => l.startsWith('noMatch')).join(' ')} [${Object.entries(data.timings || {}).map(([k, v]) => `${k}:${v}ms`).join(' ')}]`);
           }
       } catch (e) {
           console.error(e);

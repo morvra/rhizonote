@@ -319,7 +319,7 @@ export const syncDropboxData = async (
 
                 // ローカルに同じパスのノートがあり、かつローカルの方が新しい（または同じ）場合
                 // ※ Dropboxの時刻と数秒のズレを許容するために2秒のバッファを持たせる
-                if (!localMatch) noMatchCount++;
+                if (!localMatch) { noMatchCount++; log.push(`noMatch: ${entry.path_display}`); }
                 else if (localMatch.content.trim() === '') emptyCount++;
                 const baseEntry = localMatch ? syncBase[localMatch.id] : undefined;
                 const revUnchanged = !!(baseEntry && entry.rev && baseEntry.rev === entry.rev);
