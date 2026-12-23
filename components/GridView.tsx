@@ -108,7 +108,7 @@ const NoteCard: React.FC<{
             )}
         </div>
         {thumbnail ? (
-             <div className="h-1/2 w-full bg-gray-100 dark:bg-slate-950 shrink-0 relative overflow-hidden mt-auto">
+             <div className="aspect-video w-full bg-gray-100 dark:bg-slate-950 shrink-0 relative overflow-hidden mt-auto">
                 <img
                     src={thumbnail}
                     alt="thumbnail"

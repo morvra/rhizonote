@@ -134,7 +134,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({ note, onLinkClick, direction
                 )}
             </div>
             {thumbnail && (
-                <div className="h-1/2 w-full bg-gray-100 dark:bg-slate-950 shrink-0 relative overflow-hidden mt-auto">
+                <div className="aspect-video w-full bg-gray-100 dark:bg-slate-950 shrink-0 relative overflow-hidden mt-auto">
                     <img src={thumbnail} alt="" loading="lazy" className="w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-opacity" />
                 </div>
             )}
