@@ -113,37 +113,34 @@ export const NoteCard: React.FC<NoteCardProps> = ({ note, onLinkClick, direction
     return (
         <div
             className={`
-                related-card relative bg-white dark:bg-slate-900 border rounded-lg p-2.5 shadow-sm hover:shadow-md transition-shadow cursor-pointer flex flex-col h-[116px] overflow-hidden
+                related-card group relative bg-white dark:bg-slate-900 border rounded-xl shadow-sm hover:shadow-md transition-shadow cursor-pointer flex flex-col aspect-square overflow-hidden
                 ${note.isGhost
                     ? 'border-dashed border-slate-300 dark:border-slate-700 opacity-90'
                     : 'border-gray-200 dark:border-slate-800'}
             `}
             onClick={() => onLinkClick(note.title)}
         >
-            <div className="flex gap-2 flex-1 min-h-0">
-                <div className={`flex flex-col flex-1 min-w-0 ${thumbnail ? 'pr-[82px]' : ''} ${(direction === 'in' || direction === 'mutual') ? 'pb-4' : ''}`}>
-                    <h3 className={`font-bold mb-1 ${thumbnail ? 'line-clamp-2 break-all' : 'truncate'} text-[13px] leading-snug ${note.isGhost ? 'text-slate-600 dark:text-slate-400 italic' : 'text-slate-800 dark:text-slate-200'}`}>
-                        {note.title}
-                    </h3>
-                    <p className={`text-[11px] text-slate-500 dark:text-slate-400 ${thumbnail ? 'line-clamp-2' : 'line-clamp-3'} mb-auto whitespace-pre-wrap leading-relaxed`}>
+            <div className="p-3 flex flex-col flex-1 min-h-0 overflow-hidden">
+                <h3 className={`font-bold text-sm mb-2 line-clamp-2 leading-normal break-words shrink-0 ${note.isGhost ? 'text-slate-600 dark:text-slate-400 italic' : 'text-slate-800 dark:text-slate-200'}`}>
+                    {note.title}
+                </h3>
+                {!thumbnail && (
+                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed break-words line-clamp-4 md:line-clamp-5 whitespace-pre-wrap">
                         {note.isGhost
                             ? <span className="opacity-50 italic">Click to create this note...</span>
                             : snippet
                         }
                     </p>
-                </div>
-                {thumbnail && (
-                    <img
-                        src={thumbnail}
-                        alt=""
-                        loading="lazy"
-                        className="absolute top-0 right-0 h-full w-[74px] rounded-r-lg object-cover"
-                    />
                 )}
             </div>
+            {thumbnail && (
+                <div className="h-1/2 w-full bg-gray-100 dark:bg-slate-950 shrink-0 relative overflow-hidden mt-auto">
+                    <img src={thumbnail} alt="" loading="lazy" className="w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-opacity" />
+                </div>
+            )}
             {(direction === 'in' || direction === 'mutual') && (
                 <span
-                    className="absolute bottom-1.5 left-1.5 text-slate-400 dark:text-slate-500"
+                    className="absolute bottom-1.5 left-1.5 text-slate-400 dark:text-slate-500 bg-white/70 dark:bg-slate-900/70 rounded-full p-0.5"
                     title={direction === 'in' ? 'Backlink' : 'Mutual link'}
                 >
                     {direction === 'in' ? <ArrowDownLeft size={13} /> : <ArrowLeftRight size={13} />}
@@ -1256,7 +1253,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                     {networkData.direct.length > 0 && (
                         <div className="mb-6">
                             <h3 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-3">Direct References ({networkData.direct.length})</h3>
-                            <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(max(130px, calc((100% - 60px) / 4)), 1fr))' }}>
+                            <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(max(160px, calc((100% - 36px) / 4)), 1fr))' }}>
                                 {networkData.direct.map(({ note: n, direction }) => (
                                     <NoteCard
                                         key={n.id}
@@ -1284,7 +1281,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                                             <Link2 size={14} className="text-indigo-400 dark:text-indigo-500" />
                                             {hubTitle}
                                         </div>
-                                        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(max(130px, calc((100% - 60px) / 4)), 1fr))' }}>
+                                        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(max(160px, calc((100% - 36px) / 4)), 1fr))' }}>
                                             {(expandedHubs.has(hubTitle) ? connectedNotes : connectedNotes.slice(0, (isLgScreen ? 4 : 2) * 3)).map(n => (
                                                 <NoteCard 
                                                     key={n.id} 
