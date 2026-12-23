@@ -1135,6 +1135,31 @@ export default function App() {
   };
   const handleOpenDailyNote = () => handleOpenDailyDate(new Date());
 
+  const [quickMemoOpen, setQuickMemoOpen] = useState(false);
+  const [quickMemoText, setQuickMemoText] = useState('');
+  const handleQuickMemo = async (text: string) => {
+    const now = new Date();
+    const title = formatDate(now, dailyNoteFormat);
+    const targetFolderId = dailyNoteFolderId && folders.find(f => f.id === dailyNoteFolderId) ? dailyNoteFolderId : null;
+    const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const line = `- ${hhmm} ${text}`;
+    const existing = notes.find(n => n.title === title && n.folderId === targetFolderId && !n.deletedAt);
+    if (existing) {
+      const sep = existing.content.endsWith('\n') || existing.content === '' ? '' : '\n';
+      handleUpdateNote(existing.id, { content: existing.content + sep + line + '\n' });
+    } else {
+      lastEditTimeRef.current = Date.now();
+      const newNote: Note = {
+        id: generateId(), folderId: targetFolderId, title,
+        content: processTemplate(dailyNoteTemplate, title, now) + line + '\n',
+        isBookmarked: false, updatedAt: Date.now(), createdAt: Date.now(),
+      };
+      await db.notes.add(newNote);
+      await updateTasksForNote(newNote);
+      addUnsyncedId(newNote.id);
+    }
+  };
+
   const handleOpenRandomNote = () => {
     const activeNotes = notes.filter(n => !n.deletedAt);
     if (activeNotes.length > 0) {
@@ -1728,6 +1753,10 @@ export default function App() {
             e.preventDefault();
             handleOpenRandomNote();
         }
+        if (e.altKey && e.key.toLowerCase() === 'q') {
+            e.preventDefault();
+            setQuickMemoOpen(true);
+        }
         if (e.altKey && e.key.toLowerCase() === 'g') {
             e.preventDefault();
             handleOpenGridView();
@@ -1811,6 +1840,7 @@ export default function App() {
   const commands: CommandItem[] = useMemo(() => {
     const baseCommands: CommandItem[] = [
         { id: 'new-note', label: 'Create New Note', icon: <Plus size={16}/>, action: handleCreateNote, shortcut: 'Ctrl+Alt+N', group: 'Actions' },
+        { id: 'quick-memo', label: 'Quick Memo to Daily', icon: <Plus size={16}/>, action: () => setQuickMemoOpen(true), shortcut: 'Alt+Q', group: 'Actions' },
         { id: 'daily-note', label: 'Open Daily Note', icon: <Calendar size={16}/>, action: handleOpenDailyNote, shortcut: 'Alt+D', group: 'Actions' },
         { id: 'random-note', label: 'Open Random Note', icon: <Shuffle size={16}/>, action: handleOpenRandomNote, shortcut: 'Alt+R', group: 'Actions' },
         { id: 'grid-view', label: 'All Notes (Grid View)', icon: <LayoutGrid size={16}/>, action: handleOpenGridView, shortcut: 'Alt+G', group: 'View' },
@@ -2235,6 +2265,7 @@ export default function App() {
               activeNote={getNoteById(panes[activePaneIndex]) || null}
               dailyTitles={new Set(notes.filter(n => !n.deletedAt && /^\d{4}-\d{2}-\d{2}$/.test(n.title)).map(n => n.title))}
               onOpenDaily={(date) => { handleOpenDailyDate(date); if (window.innerWidth < 768) setRightSidebar(prev => ({ ...prev, open: false })); }}
+              onQuickMemo={handleQuickMemo}
               onLinkTitle={(title) => { handleLinkClick(title); if (window.innerWidth < 768) setRightSidebar(prev => ({ ...prev, open: false })); }}
               onOpenNote={(id, line) => { if (line !== undefined) setHighlightedLine({ noteId: id, lineIndex: line }); openNote(id); if (window.innerWidth < 768) setRightSidebar(prev => ({ ...prev, open: false })); }}
               onJumpLine={(line) => {
@@ -2664,6 +2695,34 @@ export default function App() {
         </div>
       )}
       
+      {quickMemoOpen && (
+        <div className="fixed inset-0 z-[80] flex items-start justify-center p-4 pt-[15vh]">
+          <div className="absolute inset-0 bg-black/50" onClick={() => setQuickMemoOpen(false)} />
+          <div className="relative bg-[#faf6ec] dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-xl shadow-2xl w-full max-w-lg p-4">
+            <div className="text-sm font-bold mb-2">クイックメモ（今日のデイリーへ）</div>
+            <textarea
+              autoFocus
+              value={quickMemoText}
+              onChange={(e) => setQuickMemoText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && quickMemoText.trim()) {
+                  handleQuickMemo(quickMemoText.trim());
+                  setQuickMemoText('');
+                  setQuickMemoOpen(false);
+                }
+                if (e.key === 'Escape') setQuickMemoOpen(false);
+              }}
+              rows={3}
+              className="w-full text-base md:text-sm rounded border border-gray-300 dark:border-slate-700 bg-transparent p-2 focus:outline-none focus:border-emerald-600"
+            />
+            <div className="flex justify-end gap-2 mt-2">
+              <button className="px-3 py-1 text-sm rounded border border-gray-300 dark:border-slate-700" onClick={() => setQuickMemoOpen(false)}>キャンセル</button>
+              <button className="px-3 py-1 text-sm rounded bg-[#4c7036] dark:bg-[#96c188] text-white dark:text-[#1a2016]" onClick={() => { if (quickMemoText.trim()) { handleQuickMemo(quickMemoText.trim()); setQuickMemoText(''); setQuickMemoOpen(false); } }}>追記 (Ctrl+Enter)</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {showTasks && (
           <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
              <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={handleCloseTasks}></div>

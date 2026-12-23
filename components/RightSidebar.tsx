@@ -6,7 +6,7 @@ import { OutlineView } from './Editor';
 import { computeRelated } from '../utils/related';
 import { ChevronLeft, ChevronRight, Settings2 } from 'lucide-react';
 
-export type SidebarPart = 'calendar' | 'todo' | 'outline' | 'related' | 'none';
+export type SidebarPart = 'calendar' | 'todo' | 'outline' | 'related' | 'quickmemo' | 'none';
 export interface RightSidebarSettings {
   open: boolean; width: number; top: SidebarPart; bottom: SidebarPart;
   relatedInSidebar: boolean; splitRatio: number;
@@ -27,11 +27,12 @@ interface Props {
   onLinkTitle: (title: string) => void;
   onJumpLine: (line: number) => void;
   onMoveOutline: (content: string) => void;
+  onQuickMemo: (text: string) => void;
   dragOffset?: number | null;
 }
 
 const partLabels: Record<SidebarPart, string> = {
-  calendar: 'カレンダー', todo: 'Todo', outline: 'アウトライン', related: '関連リンク', none: 'なし',
+  calendar: 'カレンダー', todo: 'Todo', outline: 'アウトライン', related: '関連リンク', quickmemo: 'クイックメモ', none: 'なし',
 };
 
 export default function RightSidebar(props: Props) {
@@ -59,6 +60,7 @@ export default function RightSidebar(props: Props) {
       case 'todo': return <TodoPart {...props} />;
       case 'outline': return <OutlinePart {...props} />;
       case 'related': return <RelatedPart {...props} />;
+      case 'quickmemo': return <QuickMemoPart {...props} />;
       default: return null;
     }
   };
@@ -235,6 +237,33 @@ function RelatedPart({ notes, activeNote, onOpenNote, onLinkTitle }: Props) {
           <div className="px-1 pb-2">{list.map(n => row(n, `${hub}-${n.id}`))}</div>
         </div>
       ))}
+    </div>
+  );
+}
+
+function QuickMemoPart({ onQuickMemo }: Props) {
+  const [text, setText] = useState('');
+  const submit = () => {
+    if (!text.trim()) return;
+    onQuickMemo(text.trim());
+    setText('');
+  };
+  return (
+    <div>
+      <PartTitle>クイックメモ</PartTitle>
+      <div className="px-3 pb-3">
+        <textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) submit(); }}
+          placeholder="今日のデイリーに追記…"
+          rows={3}
+          className="w-full text-base md:text-sm rounded border border-gray-300 dark:border-slate-700 bg-transparent p-2 focus:outline-none focus:border-emerald-600"
+        />
+        <button onClick={submit} className="mt-1 px-3 py-1 text-sm rounded bg-[#4c7036] dark:bg-[#96c188] text-white dark:text-[#1a2016]">
+          追記 (Ctrl+Enter)
+        </button>
+      </div>
     </div>
   );
 }
