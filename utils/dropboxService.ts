@@ -301,8 +301,8 @@ export const syncDropboxData = async (
     // ダウンロード前にパスと更新日時を比較するため、ローカルノートの予想パスをマップ化します
     const localNotePaths = new Map<string, Note>();
     localNotes.forEach(n => {
-        if (!n.deletedAt) {
-            const path = getNotePath(n.title, n.folderId, localFolders);
+        const path = getNotePath(n.title, n.folderId, localFolders);
+        if (!localNotePaths.has(path.toLowerCase()) || !n.deletedAt) {
             localNotePaths.set(path.toLowerCase(), n);
         }
     });
