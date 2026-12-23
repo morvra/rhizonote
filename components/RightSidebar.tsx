@@ -196,7 +196,7 @@ function TodoPart({ notes, onOpenNote }: Props) {
   );
 }
 
-function OutlinePart({ activeNote, onJumpLine, onMoveOutline }: Props) {
+function OutlinePart({ notes, activeNote, onJumpLine, onMoveOutline }: Props) {
   const [collapsed, setCollapsed] = useState<Set<number> | null>(null);
   const dragRef = useRef<{ line: number; startX: number } | null>(null);
   useEffect(() => { setCollapsed(null); }, [activeNote?.id]);
