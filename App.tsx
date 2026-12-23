@@ -762,7 +762,10 @@ export default function App() {
                   const before = beforeFolders.get(f.id);
                   return !before || before.name !== f.name || before.parentId !== f.parentId || before.deletedAt !== f.deletedAt;
               });
+              const finalIds = new Set(data.notes.map(n => n.id));
+              const removedIds = currentNotes.filter(n => !finalIds.has(n.id)).map(n => n.id);
               await (db as any).transaction('rw', db.notes, db.folders, async () => {
+                  if (removedIds.length) await db.notes.bulkDelete(removedIds);
                   if (changedNotes.length) await db.notes.bulkPut(changedNotes);
                   if (changedFolders.length) await db.folders.bulkPut(changedFolders);
               });

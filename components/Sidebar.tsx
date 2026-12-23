@@ -211,7 +211,7 @@ const NoteItem: React.FC<NoteItemProps> = ({
       </div>
       
       {/* Action Icons - Absolute Positioned to avoid taking up space when hidden */}
-      <div className="absolute right-1 top-1/2 -translate-y-1/2 hidden md:flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity bg-inherit">
+      <div className={`absolute right-1 top-1/2 -translate-y-1/2 items-center gap-1 transition-opacity bg-inherit ${isTrash ? "flex md:opacity-0 md:group-hover:opacity-100" : "hidden md:flex opacity-0 group-hover:opacity-100"}`}>
         {!isTrash ? (
             <>
                 <button
@@ -501,7 +501,7 @@ const FolderItem: React.FC<{
         </div>
         
         {/* Action Icons - Absolute Positioned */}
-        <div className="absolute right-1 top-1/2 -translate-y-1/2 hidden md:flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity bg-inherit">
+        <div className={`absolute right-1 top-1/2 -translate-y-1/2 items-center gap-1 transition-opacity bg-inherit ${isTrash ? "flex md:opacity-0 md:group-hover:opacity-100" : "hidden md:flex opacity-0 group-hover:opacity-100"}`}>
             <button
                 onClick={(e) => {
                     e.stopPropagation();
@@ -1026,13 +1026,17 @@ const Sidebar: React.FC<SidebarProps> = ({
                     {trashOpen && (
                         <div className="max-h-60 overflow-y-auto border-t border-gray-200 dark:border-slate-800 bg-gray-100/50 dark:bg-slate-950/50 p-2 shadow-inner">
                              <div className="mb-2 text-xs md:text-[10px] text-slate-400 px-2 italic text-center">Items are deleted after 30 days</div>
+                            <button
+                                onClick={() => { if (confirm('ゴミ箱を空にしますか？')) { trashedFolders.forEach(f => onPermanentDeleteFolder(f.id)); trashedNotes.forEach(n => onPermanentDeleteNote(n.id)); } }}
+                                className="mb-2 w-full py-2 text-sm md:text-xs text-red-600 border border-red-200 dark:border-red-900 rounded"
+                            >ゴミ箱を空にする</button>
                             {trashedFolders.map(folder => (
                                 <div key={folder.id} className="group relative flex items-center px-2 py-2 md:py-1.5 text-slate-500 dark:text-slate-500 hover:bg-red-50 dark:hover:bg-red-900/20 mb-0.5">
                                     <div className="flex items-center gap-2 truncate w-full">
                                         <FolderIcon size={14} className="md:w-[12px] md:h-[12px]" />
                                         <span className="text-sm md:text-xs line-through truncate">{folder.name}</span>
                                     </div>
-                                    <div className="absolute right-1 top-1/2 -translate-y-1/2 hidden md:flex gap-1 opacity-0 group-hover:opacity-100 bg-inherit">
+                                    <div className="absolute right-1 top-1/2 -translate-y-1/2 flex gap-1 md:opacity-0 md:group-hover:opacity-100 bg-inherit">
                                         <button onClick={() => onRestoreFolder(folder.id)} title="Restore" className="p-0.5 hover:text-green-600"><RotateCcw size={14} className="md:w-[11px] md:h-[11px]"/></button>
                                         <button onClick={() => onPermanentDeleteFolder(folder.id)} title="Delete Forever" className="p-0.5 hover:text-red-600"><AlertTriangle size={14} className="md:w-[11px] md:h-[11px]"/></button>
                                     </div>

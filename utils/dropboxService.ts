@@ -462,13 +462,16 @@ export const syncDropboxData = async (
         const remoteData = canonicalRemoteNotes.get(localNote.id);
         
         if (!remoteData) {
-            // Note exists only locally
-            if (!localNote.deletedAt) {
-                notesToUpload.push(localNote);
-                log.push(`Will upload (new): ${localNote.title}`);
+            if (syncBase[localNote.id] && !unsyncedNoteIds.has(localNote.id)) {
+                // Was synced before and is gone remotely: permanently deleted elsewhere.
+                log.push(`Permanently deleted elsewhere: ${localNote.title}`);
+            } else {
+                if (!localNote.deletedAt) {
+                    notesToUpload.push(localNote);
+                    log.push(`Will upload (new): ${localNote.title}`);
+                }
+                finalNotesMap.set(localNote.id, localNote);
             }
-            // CRITICAL FIX: Add local note to final map
-            finalNotesMap.set(localNote.id, localNote);
         } else {
             // Note exists both locally and remotely
             const remoteNote = remoteData.note;
