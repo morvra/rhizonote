@@ -189,7 +189,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
   const titleRef = useRef<HTMLTextAreaElement | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const [isMobile, setIsMobile] = useState(false);
+  const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 560);
   const [isCoarsePointer, setIsCoarsePointer] = useState(false);
   const [selectionBarBottom, setSelectionBarBottom] = useState(
     'calc(env(safe-area-inset-bottom, 0px) + 74px)',
