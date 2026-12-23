@@ -712,10 +712,12 @@ const Sidebar: React.FC<SidebarProps> = ({
     const v = Number(localStorage.getItem('rhizonote_bookmark_height'));
     return v > 0 ? v : 0;
   });
+  const bookmarkBoxRef = React.useRef<HTMLDivElement>(null);
   const startBookmarkResize = (clientY: number) => {
+    const maxHeight = bookmarkBoxRef.current?.scrollHeight ?? window.innerHeight * 0.7;
     const startHeight = bookmarkHeight || Math.min(window.innerHeight * 0.3, 200);
     const move = (y: number) => {
-      const h = Math.max(60, Math.min(window.innerHeight * 0.7, startHeight + (y - clientY)));
+      const h = Math.max(60, Math.min(maxHeight, window.innerHeight * 0.7, startHeight + (y - clientY)));
       setBookmarkHeight(h);
       localStorage.setItem('rhizonote_bookmark_height', String(h));
     };
@@ -873,7 +875,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             </div>
 
             {bookmarkedNotes.length > 0 && !isSearching && (
-              <div className="shrink-0 overflow-y-auto border-b border-gray-200 dark:border-slate-800 p-2" style={bookmarkHeight ? { height: bookmarkHeight } : { maxHeight: '30vh' }}>
+              <div ref={bookmarkBoxRef} className="shrink-0 overflow-y-auto border-b border-gray-200 dark:border-slate-800 p-2" style={bookmarkHeight ? { height: bookmarkHeight } : { maxHeight: '30vh' }}>
                 <div className="px-3 py-1 text-xs md:text-[10px] font-mono font-normal text-slate-500 dark:text-slate-600 uppercase tracking-wider mb-1 flex items-center gap-1 sticky top-0 bg-gray-50 dark:bg-slate-900 z-10">
                     <Bookmark size={12} className="md:w-[10px] md:h-[10px]" /> Bookmarks
                 </div>
