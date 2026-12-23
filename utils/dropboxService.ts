@@ -308,6 +308,7 @@ export const syncDropboxData = async (
     });
     
     // Download all remote files in chunks
+    let dlCount = 0, skipCount = 0, noMatchCount = 0, emptyCount = 0;
     const downloadChunks = chunkArray(remoteFileEntries, 10);
     for (const batch of downloadChunks) {
         await Promise.all(batch.map(async (entry) => {
@@ -318,6 +319,8 @@ export const syncDropboxData = async (
 
                 // ローカルに同じパスのノートがあり、かつローカルの方が新しい（または同じ）場合
                 // ※ Dropboxの時刻と数秒のズレを許容するために2秒のバッファを持たせる
+                if (!localMatch) noMatchCount++;
+                else if (localMatch.content.trim() === '') emptyCount++;
                 const baseEntry = localMatch ? syncBase[localMatch.id] : undefined;
                 const revUnchanged = !!(baseEntry && entry.rev && baseEntry.rev === entry.rev);
                 if (localMatch && localMatch.content.trim() !== '' && (revUnchanged || (!baseEntry && localMatch.updatedAt >= (remoteTime - 2000)))) {
@@ -335,11 +338,12 @@ export const syncDropboxData = async (
                             updatedAt: remoteTime // 比較ロジックのためにリモート時刻を使用
                         }
                     });
-                    // ダウンロードせずに終了
+                    skipCount++;
                     return;
                 }
 
                 // --- 変更があった場合のみダウンロード実行 ---
+                dlCount++;
                 const r = await dbx.filesDownload({ path: entry.path_lower });
                 const blob = (r.result as any).fileBlob;
                 const text = await blob.text();
@@ -401,6 +405,7 @@ export const syncDropboxData = async (
         }));
     }
 
+    timings.dl = dlCount; timings.skip = skipCount; timings.noMatch = noMatchCount; timings.empty = emptyCount;
     markPhase('download');
     // ==================== STEP 4: Detect and Clean Duplicates ====================
     
