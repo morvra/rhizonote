@@ -496,7 +496,18 @@ export const syncDropboxData = async (
                 notesToUpload.push(mergedNote);
                 if (!pathsMatch) staleRemotePaths.push(actualRemotePath);
                 finalNotesMap.set(localNote.id, mergedNote);
-            } else if (false) {
+            } else if (!!localNote.deletedAt !== !!remoteNote.deletedAt && !hasUnsyncedChanges) {
+                // Trash state differs: adopt whichever side changed it most recently.
+                const localStamp = Math.max(localNote.deletedAt || 0, localNote.updatedAt);
+                const remoteStamp = Math.max(remoteNote.deletedAt || 0, remoteTime);
+                if (remoteStamp >= localStamp) {
+                    finalNotesMap.set(localNote.id, remoteNote);
+                    notesToDownload.push(remoteData);
+                    log.push(`Adopted remote trash state: ${localNote.title}`);
+                } else {
+                    notesToUpload.push(localNote);
+                    finalNotesMap.set(localNote.id, localNote);
+                }
             } else {
             const empty = emptySide(localNote.content, remoteNote.content);
             if (empty === 'local') {
@@ -675,7 +686,7 @@ export const syncDropboxData = async (
     const newSyncBase: SyncBase = {};
     finalNotes.forEach(n => {
         const rev = revById.get(n.id);
-        if (rev && !n.deletedAt) newSyncBase[n.id] = { rev, content: n.content };
+        if (rev) newSyncBase[n.id] = { rev, content: n.content };
     });
 
     return {
