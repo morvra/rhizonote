@@ -140,7 +140,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({ note, onLinkClick, direction
             )}
             {(direction === 'in' || direction === 'mutual') && (
                 <span
-                    className="absolute bottom-1.5 left-1.5 text-slate-400 dark:text-slate-500 bg-white/70 dark:bg-slate-900/70 rounded-full p-0.5"
+                    className="absolute bottom-1.5 left-1.5 text-slate-400 dark:text-slate-500 bg-white/90 dark:bg-slate-900/90 shadow-sm rounded-full p-0.5"
                     title={direction === 'in' ? 'Backlink' : 'Mutual link'}
                 >
                     {direction === 'in' ? <ArrowDownLeft size={13} /> : <ArrowLeftRight size={13} />}
@@ -1253,7 +1253,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                     {networkData.direct.length > 0 && (
                         <div className="mb-6">
                             <h3 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-3">Direct References ({networkData.direct.length})</h3>
-                            <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(max(160px, calc((100% - 36px) / 4)), 1fr))' }}>
+                            <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))' }}>
                                 {networkData.direct.map(({ note: n, direction }) => (
                                     <NoteCard
                                         key={n.id}
@@ -1281,7 +1281,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                                             <Link2 size={14} className="text-indigo-400 dark:text-indigo-500" />
                                             {hubTitle}
                                         </div>
-                                        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(max(160px, calc((100% - 36px) / 4)), 1fr))' }}>
+                                        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))' }}>
                                             {(expandedHubs.has(hubTitle) ? connectedNotes : connectedNotes.slice(0, (isLgScreen ? 4 : 2) * 3)).map(n => (
                                                 <NoteCard 
                                                     key={n.id} 
