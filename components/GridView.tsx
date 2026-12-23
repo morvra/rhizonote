@@ -74,7 +74,7 @@ const NoteCard: React.FC<{
   return (
     <div
         onClick={onSelect}
-        className="note-grid-card group relative bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl overflow-hidden cursor-pointer hover:shadow-lg hover:border-indigo-300 dark:hover:border-indigo-700 transition-all duration-200 flex flex-col aspect-[4/5]"
+        className="note-grid-card group relative bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl overflow-hidden cursor-pointer hover:shadow-lg hover:border-indigo-300 dark:hover:border-indigo-700 transition-all duration-200 flex flex-col aspect-square"
     >
         {note.isPublished && (
             <span className="absolute top-2 right-2 text-emerald-600 dark:text-emerald-400" title="Published">
@@ -438,7 +438,7 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
                             ))}
                         </div>
                     ) : (
-                        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                        <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
                             {pinnedNotes.map(renderCard)}
                         </div>
                     )}
@@ -457,7 +457,7 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
                     ))}
                 </div>
             ) : (
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 max-w-7xl mx-auto">
+                <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 max-w-7xl mx-auto">
                     {restNotes.map(renderCard)}
                 </div>
             )}
