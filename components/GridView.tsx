@@ -2,6 +2,7 @@ import React, { useState, useMemo, useRef, useEffect, useLayoutEffect } from 're
 import { Note, SortField, SortDirection } from '../types';
 import { Search, X, Clock, Calendar, ArrowDownAz, ArrowUp, ArrowDown, Globe, Bookmark } from 'lucide-react';
 import { findMatchingLines, highlightSegments, noteMatches } from '../utils/searchLines';
+import { youtubeThumbnail } from '../utils/youtube';
 
 interface GridViewProps {
   notes: Note[];
@@ -26,7 +27,7 @@ const handledResetSeq = new Map<number, number>();
 const getThumbnail = (content: string): string | null => {
   if (!content) return null;
   const match = content.match(/!\[.*?\]\((.*?)\)/);
-  return match ? match[1] : null;
+  return match ? match[1] : youtubeThumbnail(content);
 };
 
 const getSnippet = (content: string): string => {

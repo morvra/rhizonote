@@ -21,6 +21,7 @@ import { extractLinks, renderMarkdown } from '../utils/markdown';
 import { getLinkIndex } from '../utils/linkIndex';
 import { computeRelated } from '../utils/related';
 import { parseOutline, moveOutlineBlock } from '../utils/outline';
+import { youtubeThumbnail } from '../utils/youtube';
 import { sanitizeNoteHtml } from '../utils/sanitize';
 import { getEditorSession, saveEditorSessionScroll } from '../utils/editorSession';
 import { Edit3, Eye, ExternalLink, RefreshCw, Bold, Italic, Strikethrough, Code, Link as LinkIcon, FilePlus, Link2, Info, AlertTriangle, Merge, Globe, Lock, MoreVertical, Trash2, Folder as FolderIcon, FolderOpen, ChevronDown, ArrowDownLeft, ArrowLeftRight, Bookmark, Search, ListTree, ChevronRight } from 'lucide-react';
@@ -108,7 +109,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({ note, onLinkClick, direction
         ? null
         : (mentionTitle ? getMentionSnippet(note.content, mentionTitle) : null)
           ?? note.content.replace(/#/g, '').replace(/\[\[/g, '').replace(/\]\]/g, '');
-    const thumbnail = note.isGhost ? null : note.content.match(/!\[.*?\]\((.*?)\)/)?.[1] ?? null;
+    const thumbnail = note.isGhost ? null : note.content.match(/!\[.*?\]\((.*?)\)/)?.[1] ?? youtubeThumbnail(note.content);
     return (
         <div
             className={`

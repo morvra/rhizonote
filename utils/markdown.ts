@@ -17,6 +17,8 @@ export const extractLinks = (content: string): string[] => {
 // Escape text that must be shown literally (code spans, attribute values).
 // Raw HTML elsewhere in a note is rendered on purpose and sanitized at
 // display time (see utils/sanitize.ts).
+import { youtubeIdFromLine, youtubeEmbedHtml } from './youtube';
+
 const escapeHtml = (text: string) =>
     text
         .replace(/&/g, '&amp;')
@@ -200,6 +202,12 @@ export const renderMarkdown = (content: string, existingTitles?: Set<string>) =>
         }
 
         // --- 3. その他のMarkdown処理（既存のコード） ---
+
+        const ytId = youtubeIdFromLine(line);
+        if (ytId) {
+            html += youtubeEmbedHtml(ytId);
+            continue;
+        }
 
         if (line.startsWith('# ')) {
             html += `<h1 class="text-3xl font-bold mb-4 mt-2 text-slate-900 dark:text-white">${parseInline(line.slice(2), existingTitles)}</h1>`;

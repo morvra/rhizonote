@@ -54,6 +54,7 @@ import { Note } from '../types';
 import WikiLinkPopup from './WikiLinkPopup';
 import { cycleListMarker, headingLevel, toggleTaskCheckbox, cycleLinesMarker, mergeLines, imageOnlyLine, isCodeFence, tokenizeLine } from '../utils/editorTokens';
 import { linkAtCursor } from '../utils/linkAtCursor';
+import { youtubeIdFromLine } from '../utils/youtube';
 import {
   getEditorSession,
   registerEditorMount,
@@ -309,6 +310,26 @@ class TaskWidget extends WidgetType {
   }
 }
 
+class YoutubeWidget extends WidgetType {
+  constructor(readonly videoId: string) { super(); }
+  eq(other: YoutubeWidget) { return other.videoId === this.videoId; }
+  get estimatedHeight() { return 320; }
+  toDOM() {
+    const wrap = document.createElement('div');
+    wrap.className = 'cm-youtube-widget';
+    wrap.style.cssText = 'position:relative;aspect-ratio:16/9;max-width:640px;margin:4px 0';
+    const iframe = document.createElement('iframe');
+    iframe.src = `https://www.youtube-nocookie.com/embed/${this.videoId}`;
+    iframe.title = 'YouTube';
+    iframe.loading = 'lazy';
+    iframe.allowFullscreen = true;
+    iframe.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:8px';
+    wrap.appendChild(iframe);
+    return wrap;
+  }
+  ignoreEvent() { return true; }
+}
+
 interface DecorationContext {
   existingTitles: Set<string>;
   searchQuery: string;
@@ -358,6 +379,13 @@ function buildDecorations(view: EditorView, ctx: DecorationContext): DecorationS
       }
       if (inCodeBlock) {
         builder.add(line.from, line.from, Decoration.line({ class: 'cm-codeblock-line' }));
+        pos = line.to + 1;
+        continue;
+      }
+
+      const ytId = youtubeIdFromLine(text);
+      if (ytId && !cursorOnLine) {
+        builder.add(line.from, line.to, Decoration.replace({ widget: new YoutubeWidget(ytId), block: true }));
         pos = line.to + 1;
         continue;
       }
