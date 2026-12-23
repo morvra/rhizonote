@@ -1224,6 +1224,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
             </div>
             ) : mode === 'outline' ? (
             <OutlineView
+                existingTitles={existingTitles}
                 content={displayContent}
                 collapsed={outlineCollapsed}
                 setCollapsed={setOutlineCollapsed}
@@ -1320,7 +1321,34 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
 };
 
 
-export function OutlineView({ content, collapsed, setCollapsed, dragRef, onJump, onMove, compact }: {
+function renderOutlineInline(text: string, existingTitles?: Set<string>): React.ReactNode {
+  const parts: React.ReactNode[] = [];
+  const re = /\[\[([^\]]+)\]\]|\[([^\]]+)\]\(([^)]+)\)|\*\*([^*]+)\*\*/g;
+  let last = 0;
+  let m: RegExpExecArray | null;
+  let key = 0;
+  while ((m = re.exec(text)) !== null) {
+    if (m.index > last) parts.push(text.slice(last, m.index));
+    if (m[1] !== undefined) {
+      const title = m[1].split('|')[0];
+      const exists = !existingTitles || existingTitles.has(title);
+      parts.push(
+        <span key={key++} className={exists ? 'text-[#4c7036] dark:text-[#96c188]' : 'text-[#c0392b]'} style={{ textDecoration: 'underline dashed', textUnderlineOffset: '3px' }}>
+          [[{m[1]}]]
+        </span>
+      );
+    } else if (m[2] !== undefined) {
+      parts.push(<span key={key++} className="text-[#4c7036] dark:text-[#96c188] underline">{m[2]}</span>);
+    } else if (m[4] !== undefined) {
+      parts.push(<strong key={key++}>{m[4]}</strong>);
+    }
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  return parts;
+}
+
+export function OutlineView({ content, collapsed, setCollapsed, dragRef, onJump, onMove, compact, existingTitles }: {
   content: string;
   collapsed: Set<number> | null;
   setCollapsed: (s: Set<number>) => void;
@@ -1328,6 +1356,7 @@ export function OutlineView({ content, collapsed, setCollapsed, dragRef, onJump,
   onJump: (line: number) => void;
   onMove: (from: number, target: number, depthDelta: number) => void;
   compact?: boolean;
+  existingTitles?: Set<string>;
 }) {
   const items = parseOutline(content);
   const [dropHint, setDropHint] = React.useState<{ line: number; after: boolean; depthDelta: number } | null>(null);
@@ -1466,7 +1495,7 @@ export function OutlineView({ content, collapsed, setCollapsed, dragRef, onJump,
             </button>
           ) : <span className="w-[14px] shrink-0" />}
           <span className={`truncate ${item.kind === 'heading' ? 'font-bold text-slate-800 dark:text-slate-100' : 'text-slate-600 dark:text-slate-300'}`}>
-            {item.kind === 'heading' ? '' : (item.marker || '-') + ' '}{item.text}
+            {item.kind === 'heading' ? '' : (item.marker || '-') + ' '}{renderOutlineInline(item.text, existingTitles)}
           </span>
           {dropHint?.line === item.line && dropHint.depthDelta !== 0 && (
             <span className="ml-2 text-xs text-emerald-600 dark:text-emerald-400 shrink-0">
