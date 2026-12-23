@@ -155,6 +155,19 @@ const foldParent = (view: EditorView): boolean => {
   return true;
 };
 
+/** Ctrl+Right: unfold the folded block at the cursor line. */
+const unfoldAtCursor = (view: EditorView): boolean => {
+  const { state } = view;
+  const line = state.doc.lineAt(state.selection.main.head);
+  let range: { from: number; to: number } | null = null;
+  foldedRanges(state).between(line.from, line.to, (from, to) => {
+    if (!range) range = { from, to };
+  });
+  if (!range) return false;
+  view.dispatch({ effects: unfoldEffect.of(range) });
+  return true;
+};
+
 export interface SelectionMenuInfo {
   text: string;
   start: number;
@@ -1058,6 +1071,7 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
             { key: 'Alt-ArrowUp', run: moveBlock(-1) },
             { key: 'Alt-ArrowDown', run: moveBlock(1) },
             { key: 'Ctrl-ArrowLeft', run: foldParent },
+            { key: 'Ctrl-ArrowRight', run: unfoldAtCursor },
             { key: 'Ctrl-.', run: toggleFold },
             { key: 'Ctrl-Enter', run: completeTaskLine },
             { key: 'Alt-Enter', run: (view) => {
