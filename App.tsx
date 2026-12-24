@@ -1925,7 +1925,8 @@ export default function App() {
         });
     }
 
-    return [...baseCommands, ...templateCommands, ...bookmarkCommands];
+    const visibleBase = window.innerWidth < 768 ? baseCommands.filter(c => c.id !== 'zen-mode' && c.id !== 'split-view') : baseCommands;
+    return [...visibleBase, ...templateCommands, ...bookmarkCommands];
   }, [notes, handleCreateNote, handleOpenDailyNote, handleOpenRandomNote, toggleSplitView, handleSync, activeNoteId, templateFolderId]);
 
   const handleToolbarClick = (e: React.MouseEvent) => {
