@@ -809,7 +809,7 @@ const Sidebar: React.FC<SidebarProps> = ({
 
       <div 
         className={`
-          app-sidebar fixed inset-y-0 left-0 z-50 bg-gray-50 dark:bg-slate-900 flex flex-col transition-all duration-300 ease-in-out shrink-0
+          app-sidebar fixed inset-y-0 left-0 z-50 bg-gray-50 dark:bg-slate-900 flex flex-col shrink-0
           md:relative
           ${isOpen ? 'translate-x-0' : '-translate-x-full'}
           ${!isVisible ? 'md:!w-0 md:!min-w-0 md:overflow-hidden' : 'md:translate-x-0'}

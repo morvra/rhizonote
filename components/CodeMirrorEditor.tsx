@@ -1185,7 +1185,9 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
             if (propsRef.current.zen && (update.docChanged || update.selectionSet)) {
               const head = update.state.selection.main.head;
               requestAnimationFrame(() => {
-                update.view.dispatch({ effects: EditorView.scrollIntoView(head, { y: 'center' }) });
+                const view = update.view;
+                const coords = view.coordsAtPos(head);
+                if (coords) view.scrollDOM.scrollTop += coords.top - window.innerHeight / 2;
               });
             }
             const isExternal = update.transactions.some(
@@ -1432,11 +1434,23 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
       const onZenToggle = () => {
         setTimeout(() => {
           const view = viewRef.current;
-          if (view) view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head, { y: 'center' }) });
+          if (view) {
+            const coords = view.coordsAtPos(view.state.selection.main.head);
+            if (coords) view.scrollDOM.scrollTop += coords.top - window.innerHeight / 2;
+          }
         }, 60);
       };
       window.addEventListener('rhizonote-zen-toggle', onZenToggle);
-      return () => window.removeEventListener('rhizonote-zen-toggle', onZenToggle);
+      let scrollTimer: ReturnType<typeof setTimeout> | undefined;
+      const onScroll = () => {
+        const el = viewRef.current?.scrollDOM;
+        if (!el) return;
+        el.classList.add('zen-scrolling');
+        clearTimeout(scrollTimer);
+        scrollTimer = setTimeout(() => el.classList.remove('zen-scrolling'), 800);
+      };
+      const attach = setTimeout(() => viewRef.current?.scrollDOM.addEventListener('scroll', onScroll, { passive: true }), 100);
+      return () => { window.removeEventListener('rhizonote-zen-toggle', onZenToggle); clearTimeout(attach); viewRef.current?.scrollDOM.removeEventListener('scroll', onScroll); };
     }, []);
 
     useEffect(() => {

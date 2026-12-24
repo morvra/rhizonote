@@ -2085,7 +2085,7 @@ export default function App() {
 
       {sidebarVisible && (
         <div 
-            className="w-px bg-gray-200 dark:bg-slate-800 hover:w-1 hover:bg-indigo-500 cursor-col-resize transition-all z-20 flex-shrink-0 hidden md:block"
+            className="w-px bg-gray-200 dark:bg-slate-800 hover:w-1 hover:bg-emerald-500/50 cursor-col-resize transition-all z-20 flex-shrink-0 hidden md:block"
             onMouseDown={startResizingSidebar}
         />
       )}
@@ -2257,7 +2257,7 @@ export default function App() {
 
           {panes[1] !== null && (
                <div 
-                   className="w-px bg-gray-200 dark:bg-slate-800 hover:w-1 hover:bg-indigo-500 cursor-col-resize transition-all z-20 flex-shrink-0"
+                   className="w-px bg-gray-200 dark:bg-slate-800 hover:w-1 hover:bg-emerald-500/50 cursor-col-resize transition-all z-20 flex-shrink-0"
                    onMouseDown={startResizingSplit}
                />
           )}
