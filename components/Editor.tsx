@@ -1368,6 +1368,9 @@ export function OutlineView({ content, collapsed, setCollapsed, dragRef, onJump,
   const dragClientYRef = React.useRef<number | null>(null);
   React.useEffect(() => {
     if (draggingLine === null) return;
+    const container = containerRef.current;
+    const prevent = (e: TouchEvent) => e.preventDefault();
+    container?.addEventListener('touchmove', prevent, { passive: false });
     const id = window.setInterval(() => {
       const container = containerRef.current;
       const y = dragClientYRef.current;
@@ -1377,7 +1380,7 @@ export function OutlineView({ content, collapsed, setCollapsed, dragRef, onJump,
       if (y < rect.top + edge) container.scrollTop -= Math.max(2, (rect.top + edge - y) / 4);
       else if (y > rect.bottom - edge) container.scrollTop += Math.max(2, (y - (rect.bottom - edge)) / 4);
     }, 16);
-    return () => window.clearInterval(id);
+    return () => { window.clearInterval(id); container?.removeEventListener('touchmove', prevent); };
   }, [draggingLine]);
   const depthDeltaAt = (clientX: number, dragLine: number, startX?: number) => {
     // Relative horizontal movement: absolute position made depth jump
@@ -1397,7 +1400,7 @@ export function OutlineView({ content, collapsed, setCollapsed, dragRef, onJump,
     setCollapsed(next);
   };
   return (
-    <div ref={containerRef} className={`w-full flex-1 min-h-[200px] py-2 overflow-y-auto ${compact ? 'px-0 text-sm' : 'px-1'}`}>
+    <div ref={containerRef} style={{ touchAction: draggingLine !== null ? 'none' : undefined }} className={`w-full flex-1 min-h-[200px] py-2 overflow-y-auto ${compact ? 'px-0 text-sm' : 'px-1'}`}>
       {visible.length === 0 && <div className="text-slate-400 text-sm px-2">見出しもリストもありません</div>}
       {visible.map(item => (
         <React.Fragment key={item.line}>
