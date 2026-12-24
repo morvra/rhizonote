@@ -249,7 +249,7 @@ export default function App() {
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [zenMode, setZenMode] = useState(false);
   const [zenFade, setZenFade] = useState(false);
-  const toggleZen = () => { setZenMode(prev => !prev); window.dispatchEvent(new Event('rhizonote-zen-toggle')); };
+  const toggleZen = () => { if (window.innerWidth < 768 && !zenMode) return; setZenMode(prev => !prev); window.dispatchEvent(new Event('rhizonote-zen-toggle')); };
   const [showPublishFeature, setShowPublishFeature] = useState(uiSettings.showPublishFeature ?? false);
   const [publishSiteUrl, setPublishSiteUrl] = useState<string>(uiSettings.publishSiteUrl ?? 'https://morvra.github.io/rhizoroji/');
   const [fontFamily, setFontFamily] = useState<string>(uiSettings.fontFamily || DEFAULT_FONT_ID);
