@@ -249,7 +249,7 @@ export default function App() {
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [zenMode, setZenMode] = useState(false);
   const [zenFade, setZenFade] = useState(false);
-  const toggleZen = () => { setZenFade(true); setTimeout(() => { setZenMode(prev => !prev); window.dispatchEvent(new Event('rhizonote-zen-toggle')); setTimeout(() => setZenFade(false), 50); }, 180); };
+  const toggleZen = () => { setZenMode(prev => !prev); window.dispatchEvent(new Event('rhizonote-zen-toggle')); };
   const [showPublishFeature, setShowPublishFeature] = useState(uiSettings.showPublishFeature ?? false);
   const [publishSiteUrl, setPublishSiteUrl] = useState<string>(uiSettings.publishSiteUrl ?? 'https://morvra.github.io/rhizoroji/');
   const [fontFamily, setFontFamily] = useState<string>(uiSettings.fontFamily || DEFAULT_FONT_ID);
@@ -2024,7 +2024,6 @@ export default function App() {
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
     >
-      {zenFade && <div className="fixed inset-0 z-[90] bg-[#faf6ec] dark:bg-[#1a2016] transition-opacity duration-200" />}
       <CommandPalette 
         isOpen={isCommandPaletteOpen} 
         onClose={() => setIsCommandPaletteOpen(false)} 
@@ -2050,7 +2049,7 @@ export default function App() {
         dragOffset={edgeDrag?.side === 'left' ? edgeDrag.offset : null}
         backdropProgress={edgeDrag?.side === 'left' ? Math.max(0, Math.min(1, 1 + edgeDrag.offset / sidebarWidth)) : (mobileMenuOpen ? 1 : 0)}
         isOpen={mobileMenuOpen}
-        isVisible={sidebarVisible && !zenMode}
+        isVisible={sidebarVisible}
         onCloseMobile={() => setMobileMenuOpen(false)}
         notes={notes}
         folders={folders}
