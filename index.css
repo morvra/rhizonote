@@ -828,3 +828,6 @@ input[type='search']::-webkit-search-cancel-button {
 .zen-mode .related-section { display: none; }
 .zen-mode .cm-editor .cm-content { padding-top: 45vh; padding-bottom: 45vh; }
 .zen-mode .mobile-footer, .zen-mode .mobile-scrolltop { display: none; }
+.zen-mode .app-header { opacity: 0; transition: opacity 0.2s; }
+.zen-mode .app-header:hover { opacity: 1; }
+.zen-mode .editor-root { transition: max-width 0.3s ease; }

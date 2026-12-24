@@ -1429,6 +1429,17 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
 
     // Redraw decorations when titles or the search query change.
     useEffect(() => {
+      const onZenToggle = () => {
+        setTimeout(() => {
+          const view = viewRef.current;
+          if (view) view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head, { y: 'center' }) });
+        }, 60);
+      };
+      window.addEventListener('rhizonote-zen-toggle', onZenToggle);
+      return () => window.removeEventListener('rhizonote-zen-toggle', onZenToggle);
+    }, []);
+
+    useEffect(() => {
       viewRef.current?.dispatch({ effects: forceDecorations.of(null) });
     }, [props.existingTitles, props.searchQuery]);
 

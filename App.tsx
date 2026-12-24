@@ -248,6 +248,8 @@ export default function App() {
   const [autoSync, setAutoSync] = useState(uiSettings.autoSync ?? true);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [zenMode, setZenMode] = useState(false);
+  const [zenFade, setZenFade] = useState(false);
+  const toggleZen = () => { setZenFade(true); setTimeout(() => { setZenMode(prev => !prev); window.dispatchEvent(new Event('rhizonote-zen-toggle')); setTimeout(() => setZenFade(false), 50); }, 180); };
   const [showPublishFeature, setShowPublishFeature] = useState(uiSettings.showPublishFeature ?? false);
   const [publishSiteUrl, setPublishSiteUrl] = useState<string>(uiSettings.publishSiteUrl ?? 'https://morvra.github.io/rhizoroji/');
   const [fontFamily, setFontFamily] = useState<string>(uiSettings.fontFamily || DEFAULT_FONT_ID);
@@ -1797,10 +1799,10 @@ export default function App() {
         }
         if (isMod && e.shiftKey && e.key.toLowerCase() === 'z') {
             e.preventDefault();
-            setZenMode(prev => !prev);
+            toggleZen();
         }
         if (e.key === 'Escape' && zenMode) {
-            setZenMode(false);
+            toggleZen();
         }
         if (isMod && e.shiftKey && e.key.toLowerCase() === 'r') {
             e.preventDefault();
@@ -1865,7 +1867,7 @@ export default function App() {
         { id: 'random-note', label: 'Open Random Note', icon: <Shuffle size={16}/>, action: handleOpenRandomNote, shortcut: 'Alt+R', group: 'Actions' },
         { id: 'grid-view', label: 'All Notes (Grid View)', icon: <LayoutGrid size={16}/>, action: handleOpenGridView, shortcut: 'Alt+G', group: 'View' },
         { id: 'toggle-preview', label: 'Toggle Edit/Preview', icon: <Eye size={16}/>, action: handleTogglePreview, shortcut: 'Ctrl+E', group: 'View' },
-        { id: 'zen-mode', label: 'Toggle Zen Mode', icon: <Eye size={16}/>, action: () => setZenMode(prev => !prev), shortcut: 'Ctrl+Shift+Z', group: 'View' },
+        { id: 'zen-mode', label: 'Toggle Zen Mode', icon: <Eye size={16}/>, action: toggleZen, shortcut: 'Ctrl+Shift+Z', group: 'View' },
         { id: 'split-view', label: 'Toggle Split View', icon: <Columns size={16}/>, action: toggleSplitView, shortcut: 'Ctrl+Shift+V', group: 'View' },
         { id: 'sync', label: 'Start Sync', icon: <RefreshCw size={16}/>, action: handleSync, shortcut: 'Ctrl+S', group: 'System' },
         { id: 'tasks', label: 'Show Tasks', icon: <CheckSquare size={16}/>, action: () => setShowTasks(true), shortcut: 'Alt+T', group: 'View' },
@@ -2022,6 +2024,7 @@ export default function App() {
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
     >
+      {zenFade && <div className="fixed inset-0 z-[90] bg-[#faf6ec] dark:bg-[#1a2016] transition-opacity duration-200" />}
       <CommandPalette 
         isOpen={isCommandPaletteOpen} 
         onClose={() => setIsCommandPaletteOpen(false)} 
@@ -2091,7 +2094,7 @@ export default function App() {
       {/* Main Content */}
       <div className="flex-1 flex flex-col h-full min-w-0">
         <div 
-            className="h-10 border-b border-gray-200 dark:border-slate-800 flex items-center justify-between px-4 bg-white lg:bg-gray-50 dark:bg-slate-950 lg:dark:bg-slate-900 gap-2 shrink-0 transition-colors duration-200 cursor-pointer"
+            className="app-header h-10 border-b border-gray-200 dark:border-slate-800 flex items-center justify-between px-4 bg-white lg:bg-gray-50 dark:bg-slate-950 lg:dark:bg-slate-900 gap-2 shrink-0 transition-colors duration-200 cursor-pointer"
             onClick={handleToolbarClick}
         >
             {/* Toolbar */}
