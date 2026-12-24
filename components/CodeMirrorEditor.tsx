@@ -211,6 +211,7 @@ interface CodeMirrorEditorProps {
   highlightedLine?: { lineIndex: number } | null;
   focusSignal?: { seq: number; position: 'start' | 'end' } | null;
   isActive: boolean;
+  zen?: boolean;
 }
 
 const forceDecorations = StateEffect.define<null>();
@@ -1181,6 +1182,12 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
             },
           }),
           EditorView.updateListener.of((update) => {
+            if (propsRef.current.zen && (update.docChanged || update.selectionSet)) {
+              const head = update.state.selection.main.head;
+              requestAnimationFrame(() => {
+                update.view.dispatch({ effects: EditorView.scrollIntoView(head, { y: 'center' }) });
+              });
+            }
             const isExternal = update.transactions.some(
               (tr) => tr.annotation(Transaction.userEvent) === 'external',
             );

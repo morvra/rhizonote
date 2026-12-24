@@ -71,6 +71,7 @@ interface EditorProps {
   suppressAutoFocus?: boolean;
   onOutlineJump?: (line: number) => boolean;
   hideRelated?: boolean;
+  zen?: boolean;
 }
 
 // Helper to format date
@@ -152,7 +153,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({ note, onLinkClick, direction
 };
 
 
-const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLinkClick, onRefactorLinks, onCreateNoteWithContent, onMergeNotes, fontSize, isActive = true, highlightedLine, searchQuery, showPublishFeature = false, mode, onModeChange, focusRequest, publishSiteUrl, onDeleteNote, onToggleBookmark, suppressAutoFocus, onOutlineJump, hideRelated }) => {
+const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLinkClick, onRefactorLinks, onCreateNoteWithContent, onMergeNotes, fontSize, isActive = true, highlightedLine, searchQuery, showPublishFeature = false, mode, onModeChange, focusRequest, publishSiteUrl, onDeleteNote, onToggleBookmark, suppressAutoFocus, onOutlineJump, hideRelated, zen }) => {
   const cmRef = useRef<CodeMirrorEditorHandle>(null);
   const editorRootRef = useRef<HTMLDivElement>(null);
   const pendingNoteSearchRef = useRef<boolean | null>(null);
@@ -1179,6 +1180,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
                     highlightedLine={cmHighlightedLine}
                     focusSignal={cmFocusSignal}
                     isActive={isActive}
+                zen={zen}
                 />
                 </React.Suspense>
                 {selectionMenu && (

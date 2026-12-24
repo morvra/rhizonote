@@ -820,3 +820,11 @@ input[type='search']::-webkit-search-cancel-button {
   .flip-in-right, .flip-in-left { animation: none; }
 }
 
+
+/* Zen mode: center column, chrome hidden until hover/tap */
+.zen-mode .editor-root { max-width: 640px; margin: 0 auto; width: 100%; }
+.zen-mode .editor-header { opacity: 0; transition: opacity 0.2s; }
+.zen-mode .editor-header:hover, .zen-mode .editor-header:focus-within { opacity: 1; }
+.zen-mode .related-section { display: none; }
+.zen-mode .cm-editor .cm-content { padding-top: 45vh; padding-bottom: 45vh; }
+.zen-mode .mobile-footer, .zen-mode .mobile-scrolltop { display: none; }

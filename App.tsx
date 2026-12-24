@@ -247,6 +247,7 @@ export default function App() {
   const [showTasks, setShowTasks] = useState(uiSettings.showTasks || false);
   const [autoSync, setAutoSync] = useState(uiSettings.autoSync ?? true);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+  const [zenMode, setZenMode] = useState(false);
   const [showPublishFeature, setShowPublishFeature] = useState(uiSettings.showPublishFeature ?? false);
   const [publishSiteUrl, setPublishSiteUrl] = useState<string>(uiSettings.publishSiteUrl ?? 'https://morvra.github.io/rhizoroji/');
   const [fontFamily, setFontFamily] = useState<string>(uiSettings.fontFamily || DEFAULT_FONT_ID);
@@ -1794,6 +1795,13 @@ export default function App() {
                 return true;
             });
         }
+        if (isMod && e.shiftKey && e.key.toLowerCase() === 'z') {
+            e.preventDefault();
+            setZenMode(prev => !prev);
+        }
+        if (e.key === 'Escape' && zenMode) {
+            setZenMode(false);
+        }
         if (isMod && e.shiftKey && e.key.toLowerCase() === 'r') {
             e.preventDefault();
             setRightSidebar(prev => ({ ...prev, open: !prev.open }));
@@ -1857,6 +1865,7 @@ export default function App() {
         { id: 'random-note', label: 'Open Random Note', icon: <Shuffle size={16}/>, action: handleOpenRandomNote, shortcut: 'Alt+R', group: 'Actions' },
         { id: 'grid-view', label: 'All Notes (Grid View)', icon: <LayoutGrid size={16}/>, action: handleOpenGridView, shortcut: 'Alt+G', group: 'View' },
         { id: 'toggle-preview', label: 'Toggle Edit/Preview', icon: <Eye size={16}/>, action: handleTogglePreview, shortcut: 'Ctrl+E', group: 'View' },
+        { id: 'zen-mode', label: 'Toggle Zen Mode', icon: <Eye size={16}/>, action: () => setZenMode(prev => !prev), shortcut: 'Ctrl+Shift+Z', group: 'View' },
         { id: 'split-view', label: 'Toggle Split View', icon: <Columns size={16}/>, action: toggleSplitView, shortcut: 'Ctrl+Shift+V', group: 'View' },
         { id: 'sync', label: 'Start Sync', icon: <RefreshCw size={16}/>, action: handleSync, shortcut: 'Ctrl+S', group: 'System' },
         { id: 'tasks', label: 'Show Tasks', icon: <CheckSquare size={16}/>, action: () => setShowTasks(true), shortcut: 'Alt+T', group: 'View' },
@@ -1993,7 +2002,8 @@ export default function App() {
                 onDeleteNote={handleDeleteNote}
                 onToggleBookmark={handleToggleBookmark}
                 suppressAutoFocus={!!flipping}
-                hideRelated={rightSidebar.relatedInSidebar}
+                hideRelated={rightSidebar.relatedInSidebar || zenMode}
+                zen={zenMode}
             />
             </div>
           );
@@ -2004,7 +2014,7 @@ export default function App() {
 
   return (
     <div 
-        className={`app-root flex h-screen w-screen overflow-hidden font-sans bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-200 transition-colors duration-200`}
+        className={`app-root ${zenMode ? 'zen-mode' : ''} flex h-screen w-screen overflow-hidden font-sans bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-200 transition-colors duration-200`}
         onMouseMove={handleMouseMove}
         onMouseUp={stopResizing}
         onMouseLeave={stopResizing}
@@ -2037,7 +2047,7 @@ export default function App() {
         dragOffset={edgeDrag?.side === 'left' ? edgeDrag.offset : null}
         backdropProgress={edgeDrag?.side === 'left' ? Math.max(0, Math.min(1, 1 + edgeDrag.offset / sidebarWidth)) : (mobileMenuOpen ? 1 : 0)}
         isOpen={mobileMenuOpen}
-        isVisible={sidebarVisible}
+        isVisible={sidebarVisible && !zenMode}
         onCloseMobile={() => setMobileMenuOpen(false)}
         notes={notes}
         folders={folders}
@@ -2264,7 +2274,7 @@ export default function App() {
         </div>
       </div>
 
-          {(rightSidebar.open || edgeDrag?.side === 'right') && (
+          {!zenMode && (rightSidebar.open || edgeDrag?.side === 'right') && (
             <>
             <div className="md:hidden fixed inset-0 z-[75]" style={{
               backgroundColor: `rgba(0,0,0,${0.5 * (edgeDrag?.side === 'right' ? Math.max(0, Math.min(1, 1 - edgeDrag.offset / rightSidebar.width)) : 1)})`,
@@ -2301,7 +2311,7 @@ export default function App() {
 
       <button
         onClick={() => window.dispatchEvent(new Event('rhizonote-scroll-top'))}
-        className="md:hidden fixed right-4 z-30 w-10 h-10 flex items-center justify-center rounded-full bg-[#faf6ec]/90 dark:bg-[#1a2016]/90 border border-[#e3d9c2] dark:border-slate-700 text-slate-500 dark:text-slate-300 shadow"
+        className="mobile-scrolltop md:hidden fixed right-4 z-30 w-10 h-10 flex items-center justify-center rounded-full bg-[#faf6ec]/90 dark:bg-[#1a2016]/90 border border-[#e3d9c2] dark:border-slate-700 text-slate-500 dark:text-slate-300 shadow"
         style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 64px)' }}
         title="Scroll to top"
       >
@@ -2310,7 +2320,7 @@ export default function App() {
 
       {/* Mobile Bottom Toolbar */}
       <div
-        className="md:hidden fixed left-0 right-0 bottom-0 z-30 flex items-end justify-around px-2 pt-1.5 border-t border-[#e3d9c2] dark:border-slate-800 bg-[#faf6ec] dark:bg-[#1a2016]"
+        className="mobile-footer md:hidden fixed left-0 right-0 bottom-0 z-30 flex items-end justify-around px-2 pt-1.5 border-t border-[#e3d9c2] dark:border-slate-800 bg-[#faf6ec] dark:bg-[#1a2016]"
         style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 6px)' }}
       >
         {[
