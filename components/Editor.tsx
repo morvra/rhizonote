@@ -1151,7 +1151,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
 
       {/* Editor / Preview Area */}
       <div
-        className="flex-1 overflow-y-auto"
+        className="editor-scroll flex-1 overflow-y-auto"
         ref={scrollContainerRef}
         onScroll={(e) => { lastScrollTopRef.current = e.currentTarget.scrollTop; }}
       >

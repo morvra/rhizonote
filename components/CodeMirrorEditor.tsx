@@ -1187,7 +1187,7 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
               requestAnimationFrame(() => {
                 const view = update.view;
                 const coords = view.coordsAtPos(head);
-                if (coords) view.scrollDOM.scrollTop += coords.top - window.innerHeight / 2;
+                if (coords) { const sc = view.dom.closest('.editor-scroll') as HTMLElement | null; if (sc) sc.scrollTop += coords.top - window.innerHeight / 2; }
               });
             }
             const isExternal = update.transactions.some(
@@ -1436,21 +1436,21 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
           const view = viewRef.current;
           if (view) {
             const coords = view.coordsAtPos(view.state.selection.main.head);
-            if (coords) view.scrollDOM.scrollTop += coords.top - window.innerHeight / 2;
+            if (coords) { const sc = view.dom.closest('.editor-scroll') as HTMLElement | null; if (sc) sc.scrollTop += coords.top - window.innerHeight / 2; }
           }
         }, 60);
       };
       window.addEventListener('rhizonote-zen-toggle', onZenToggle);
       let scrollTimer: ReturnType<typeof setTimeout> | undefined;
       const onScroll = () => {
-        const el = viewRef.current?.scrollDOM;
+        const el = viewRef.current?.dom.closest('.editor-scroll') as HTMLElement | null;
         if (!el) return;
         el.classList.add('zen-scrolling');
         clearTimeout(scrollTimer);
         scrollTimer = setTimeout(() => el.classList.remove('zen-scrolling'), 800);
       };
-      const attach = setTimeout(() => viewRef.current?.scrollDOM.addEventListener('scroll', onScroll, { passive: true }), 100);
-      return () => { window.removeEventListener('rhizonote-zen-toggle', onZenToggle); clearTimeout(attach); viewRef.current?.scrollDOM.removeEventListener('scroll', onScroll); };
+      const attach = setTimeout(() => (viewRef.current?.dom.closest('.editor-scroll') as HTMLElement | null)?.addEventListener('scroll', onScroll, { passive: true }), 100);
+      return () => { window.removeEventListener('rhizonote-zen-toggle', onZenToggle); clearTimeout(attach); (viewRef.current?.dom.closest('.editor-scroll') as HTMLElement | null)?.removeEventListener('scroll', onScroll); };
     }, []);
 
     useEffect(() => {
