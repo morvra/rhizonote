@@ -7,7 +7,7 @@ import RightSidebar, { RightSidebarSettings, defaultRightSidebar } from './compo
 import CommandPalette, { CommandItem } from './components/CommandPalette';
 import { Note, Folder, SortField, SortDirection, Theme } from './types';
 import { INITIAL_NOTES, INITIAL_FOLDERS } from './constants';
-import { Columns, Minimize2, Menu, ChevronLeft, ChevronRight, X, Moon, Sun, Monitor, Type, PanelLeft, Calendar, Plus, Keyboard, CheckSquare, RefreshCw, LogOut, FileText, Clock, ArrowDownAz, ArrowUp, ArrowDown, Check, AlertCircle, Shuffle, Eye, Bookmark, Terminal, Download, Trash, FileJson, LayoutTemplate, Command, LayoutGrid, Globe, PanelRight, ArrowUp, } from 'lucide-react';
+import { Columns, Minimize2, Menu, ChevronLeft, ChevronRight, X, Moon, Sun, Monitor, Type, PanelLeft, Calendar, Plus, Keyboard, CheckSquare, RefreshCw, LogOut, FileText, Clock, ArrowDownAz, ArrowUp, ArrowDown, Check, AlertCircle, Shuffle, Eye, Bookmark, Terminal, Download, Trash, FileJson, LayoutTemplate, Command, LayoutGrid, Globe, PanelRight, ArrowUp, , Focus } from 'lucide-react';
 import { parseDailyTitle } from './utils/dailyNote';
 import { getNotePath, getFolderPath } from './utils/paths';
 import type { RenameOperation } from './utils/dropboxService';
@@ -1867,7 +1867,7 @@ export default function App() {
         { id: 'random-note', label: 'Open Random Note', icon: <Shuffle size={16}/>, action: handleOpenRandomNote, shortcut: 'Alt+R', group: 'Actions' },
         { id: 'grid-view', label: 'All Notes (Grid View)', icon: <LayoutGrid size={16}/>, action: handleOpenGridView, shortcut: 'Alt+G', group: 'View' },
         { id: 'toggle-preview', label: 'Toggle Edit/Preview', icon: <Eye size={16}/>, action: handleTogglePreview, shortcut: 'Ctrl+E', group: 'View' },
-        { id: 'zen-mode', label: 'Toggle Zen Mode', icon: <Eye size={16}/>, action: toggleZen, shortcut: 'Ctrl+Shift+Z', group: 'View' },
+        { id: 'zen-mode', label: 'Toggle Zen Mode', icon: <Focus size={16}/>, action: toggleZen, shortcut: 'Ctrl+Shift+Z', group: 'View' },
         { id: 'split-view', label: 'Toggle Split View', icon: <Columns size={16}/>, action: toggleSplitView, shortcut: 'Ctrl+Shift+V', group: 'View' },
         { id: 'sync', label: 'Start Sync', icon: <RefreshCw size={16}/>, action: handleSync, shortcut: 'Ctrl+S', group: 'System' },
         { id: 'tasks', label: 'Show Tasks', icon: <CheckSquare size={16}/>, action: () => setShowTasks(true), shortcut: 'Alt+T', group: 'View' },
@@ -2693,6 +2693,7 @@ export default function App() {
                      <ShortcutRow keys={['Ctrl', 'S']} description="Sync to Dropbox" />
                      <ShortcutRow keys={['Ctrl', '\\']} description="Toggle Sidebar" />
                      <ShortcutRow keys={['Ctrl', 'Shift', 'V']} description="Toggle Split View" />
+                     <ShortcutRow keys={['Ctrl', 'Shift', 'Z']} description="Toggle Zen Mode" />
                      <ShortcutRow keys={['Ctrl', '?']} description="Show Shortcuts" />
                      <ShortcutRow keys={['Alt', 'G']} description="Open Grid View" />
                      <ShortcutRow keys={['Alt', 'D']} description="Open Daily Note" />
