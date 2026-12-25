@@ -121,7 +121,7 @@ export const NoteCard: React.FC<NoteCardProps> = ({ note, onLinkClick, direction
             `}
             onClick={() => onLinkClick(note.title)}
         >
-            <div className="p-3 flex flex-col flex-1 min-h-0 overflow-hidden">
+            <div className="pt-1 px-2 pb-3 flex flex-col flex-1 min-h-0 overflow-hidden">
                 <h3 className={`font-bold text-sm mb-2 line-clamp-2 leading-normal break-words shrink-0 ${note.isGhost ? 'text-slate-600 dark:text-slate-400 italic' : 'text-slate-800 dark:text-slate-200'}`}>
                     {note.isPublished && <Globe size={13} className="inline-block align-[-2px] mr-1 text-emerald-600 dark:text-emerald-400" />}
                     {note.title}
