@@ -36,6 +36,26 @@
         }
       })();
     </script>
+    <script>
+      // A stale cached index.html can reference hashed JS chunks that a
+      // newer deploy removed, leaving a blank page (common on pinned-tab
+      // session restore). Reload once to fetch the fresh shell.
+      (function() {
+        function reloadOnce() {
+          try {
+            var last = Number(sessionStorage.getItem('rhizonote_chunk_reload') || 0);
+            if (Date.now() - last < 10000) return;
+            sessionStorage.setItem('rhizonote_chunk_reload', String(Date.now()));
+          } catch (e) {}
+          location.reload();
+        }
+        window.addEventListener('vite:preloadError', function(e) { e.preventDefault(); reloadOnce(); });
+        window.addEventListener('error', function(e) {
+          var t = e.target;
+          if (t && t.tagName === 'SCRIPT' && t.src && t.src.indexOf(location.origin) === 0) reloadOnce();
+        }, true);
+      })();
+    </script>
   </head>
   <body class="overflow-hidden bg-white dark:bg-slate-950 transition-colors duration-200">
     <div id="root"></div>
