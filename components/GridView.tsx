@@ -76,7 +76,7 @@ const NoteCard: React.FC<{
         onClick={onSelect}
         className="note-grid-card group relative bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-xl overflow-hidden cursor-pointer hover:shadow-lg hover:border-indigo-300 dark:hover:border-indigo-700 transition-all duration-200 flex flex-col aspect-square"
     >
-        <div className="pt-1 px-2 pb-3 flex flex-col flex-1 min-h-0 overflow-hidden">
+        <div className="pt-2 px-2 pb-3 flex flex-col flex-1 min-h-0 overflow-hidden">
             <h3 ref={titleRef} className={`font-bold text-slate-800 dark:text-slate-200 text-sm mb-2 line-clamp-2 leading-normal group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors break-words shrink-0`}>
                 {note.isPublished && <Globe size={13} className="inline-block align-[-2px] mr-1 text-emerald-600 dark:text-emerald-400" />}
                 {note.title || 'Untitled'}
