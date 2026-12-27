@@ -406,7 +406,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
   useEffect(() => {
     const el = scrollContainerRef.current;
     if (!el || !onPullSync) return;
-    const THRESHOLD = 64;
+    const THRESHOLD = 40;
     const onStart = (e: TouchEvent) => {
       if (e.touches.length !== 1 || el.scrollTop > 0) { pullRef.current = null; return; }
       pullRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, dist: 0 };
@@ -422,7 +422,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
         return;
       }
       if (dy > 8) e.preventDefault();
-      pull.dist = Math.min(88, dy * 0.5);
+      pull.dist = Math.min(56, dy * 0.5);
       setPullDist(pull.dist);
     };
     const onEnd = async () => {
@@ -1411,8 +1411,8 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
         <div
           className="pull-sync-indicator"
           style={{
-            transform: `translate(-50%, ${pullDist - 60}px)`,
-            opacity: Math.min(1, pullDist / 40),
+            transform: `translate(-50%, ${pullDist - 36}px)`,
+            opacity: Math.min(1, pullDist / 24),
           }}
         >
           <RefreshCw
