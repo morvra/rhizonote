@@ -1411,7 +1411,7 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
         <div
           className="pull-sync-indicator"
           style={{
-            transform: `translate(-50%, ${pullDist - 44}px)`,
+            transform: `translate(-50%, ${pullDist - 60}px)`,
             opacity: Math.min(1, pullDist / 40),
           }}
         >
