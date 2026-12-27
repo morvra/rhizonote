@@ -869,3 +869,21 @@ input[type='search']::-webkit-search-cancel-button {
 }
 .theme-rhizoroji .editor-scroll-thumb { background: var(--rz-border-2); }
 .theme-rhizoroji .editor-scroll-thumb:hover { background: var(--rz-text-3); }
+.pull-sync-indicator {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9999px;
+  background: #fff;
+  color: #64748b;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+}
+.dark .pull-sync-indicator { background: #1e293b; color: #94a3b8; }
+.theme-rhizoroji .pull-sync-indicator { background: var(--rz-bg-2); color: var(--rz-text-3); }

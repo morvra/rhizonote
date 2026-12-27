@@ -2007,6 +2007,7 @@ export default function App() {
                 suppressAutoFocus={!!flipping}
                 hideRelated={rightSidebar.relatedInSidebar || zenMode}
                 zen={zenMode}
+                onPullSync={handleSync}
             />
             </div>
           );
