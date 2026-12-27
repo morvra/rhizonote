@@ -188,6 +188,34 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
   const titleRef = useRef<HTMLTextAreaElement | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  // Overlay scrollbar thumb (no gutter; floats over content like on phones).
+  const [scrollThumb, setScrollThumb] = useState<{ top: number; height: number } | null>(null);
+  const [scrollThumbActive, setScrollThumbActive] = useState(false);
+  const scrollThumbTimerRef = useRef<number | null>(null);
+  const updateScrollThumb = () => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const { scrollTop, scrollHeight, clientHeight } = el;
+    if (scrollHeight <= clientHeight + 1) { setScrollThumb(null); return; }
+    const height = Math.max(32, (clientHeight * clientHeight) / scrollHeight);
+    const top = (scrollTop / (scrollHeight - clientHeight)) * (clientHeight - height);
+    setScrollThumb({ top, height });
+  };
+  const pokeScrollThumb = () => {
+    setScrollThumbActive(true);
+    if (scrollThumbTimerRef.current) window.clearTimeout(scrollThumbTimerRef.current);
+    scrollThumbTimerRef.current = window.setTimeout(() => setScrollThumbActive(false), 900);
+  };
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    updateScrollThumb();
+    const ro = new ResizeObserver(updateScrollThumb);
+    ro.observe(el);
+    if (el.firstElementChild) ro.observe(el.firstElementChild);
+    return () => ro.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [note.id, mode]);
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 560);
   const [isCoarsePointer, setIsCoarsePointer] = useState(false);
   const [selectionBarBottom, setSelectionBarBottom] = useState(
@@ -1150,10 +1178,11 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
       </div>
 
       {/* Editor / Preview Area */}
+      <div className="relative flex-1 flex flex-col min-h-0">
       <div
         className="editor-scroll flex-1 overflow-y-auto"
         ref={scrollContainerRef}
-        onScroll={(e) => { lastScrollTopRef.current = e.currentTarget.scrollTop; }}
+        onScroll={(e) => { lastScrollTopRef.current = e.currentTarget.scrollTop; updateScrollThumb(); pokeScrollThumb(); }}
       >
         <div className="flex flex-col min-h-full">
             {mode === 'edit' ? (
@@ -1316,6 +1345,33 @@ const Editor: React.FC<EditorProps> = ({ note, allNotes, folders, onUpdate, onLi
             {/* Clearance for the fixed mobile bottom toolbar */}
             <div className="related-section h-28 shrink-0 md:hidden" />
         </div>
+      </div>
+      {scrollThumb && (
+        <div
+          className={`editor-scroll-thumb ${scrollThumbActive ? 'is-active' : ''}`}
+          style={{ top: scrollThumb.top, height: scrollThumb.height }}
+          onPointerDown={(e) => {
+            const el = scrollContainerRef.current;
+            if (!el) return;
+            e.preventDefault();
+            pokeScrollThumb();
+            const startY = e.clientY;
+            const startScroll = el.scrollTop;
+            const range = el.scrollHeight - el.clientHeight;
+            const track = el.clientHeight - scrollThumb.height;
+            const move = (ev: PointerEvent) => {
+              if (track > 0) el.scrollTop = startScroll + ((ev.clientY - startY) / track) * range;
+              pokeScrollThumb();
+            };
+            const up = () => {
+              window.removeEventListener('pointermove', move);
+              window.removeEventListener('pointerup', up);
+            };
+            window.addEventListener('pointermove', move);
+            window.addEventListener('pointerup', up);
+          }}
+        />
+      )}
       </div>
     </div>
   );

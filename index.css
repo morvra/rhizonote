@@ -842,7 +842,28 @@ input[type='search']::-webkit-search-cancel-button {
 .zen-mode .cm-scroller.zen-scrolling::-webkit-scrollbar { display: block; width: 8px; }
 .zen-mode .app-header { position: absolute; top: 0; left: 0; right: 0; z-index: 60; }
 .zen-mode .editor-header { position: absolute; top: 40px; left: 0; right: 0; z-index: 60; }
-.zen-mode .editor-scroll { scrollbar-width: none; }
-.zen-mode .editor-scroll::-webkit-scrollbar { display: none; }
-.zen-mode .editor-scroll.zen-scrolling { scrollbar-width: thin; }
-.zen-mode .editor-scroll.zen-scrolling::-webkit-scrollbar { display: block; width: 8px; }
+
+
+/* Overlay scrollbar for the editor: no gutter, thumb floats over content.
+   Related section has 16-20px padding, so the thumb never reaches cards. */
+.editor-scroll { scrollbar-width: none; }
+.editor-scroll::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.editor-scroll-thumb {
+  position: absolute;
+  right: 2px;
+  width: 6px;
+  border-radius: 3px;
+  background: #94a3b8;
+  opacity: 0;
+  transition: opacity 0.25s;
+  z-index: 30;
+  cursor: grab;
+  touch-action: none;
+}
+.dark .editor-scroll-thumb { background: #475569; }
+.editor-scroll-thumb:hover { background: #64748b; }
+.editor-root:hover .editor-scroll-thumb,
+.editor-scroll-thumb.is-active { opacity: 0.85; }
+@media (hover: none) {
+  .editor-scroll-thumb { pointer-events: none; }
+}
