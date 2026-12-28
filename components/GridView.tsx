@@ -3,6 +3,7 @@ import { Note, SortField, SortDirection } from '../types';
 import { Search, X, Clock, Calendar, ArrowDownAz, ArrowUp, ArrowDown, Globe, Bookmark } from 'lucide-react';
 import { findMatchingLines, highlightSegments, noteMatches } from '../utils/searchLines';
 import { youtubeThumbnail } from '../utils/youtube';
+import { usePullToSync } from './usePullToSync';
 
 interface GridViewProps {
   notes: Note[];
@@ -16,6 +17,7 @@ interface GridViewProps {
   // so searches can be linked and bookmarked.
   searchQuery?: string;
   onSearchQueryChange?: (query: string) => void;
+  onPullSync?: () => Promise<void> | void;
 }
 
 // Session-only All Notes scroll positions, per pane. Restored when
@@ -172,7 +174,7 @@ const SearchResultRow: React.FC<{
   );
 };
 
-const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFeature = false, paneIndex = 0, scrollResetSeq = 0, searchQuery, onSearchQueryChange }) => {
+const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFeature = false, paneIndex = 0, scrollResetSeq = 0, searchQuery, onSearchQueryChange, onPullSync }) => {
   // Search / sort / published filter persist across note navigation and
   // reloads (localStorage), restored on mount.
   const [savedView] = useState(() => {
@@ -216,6 +218,7 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
     }
   }, [committedSearch, sortField, sortDirection, showPublishedOnly]);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const { indicator: pullIndicator } = usePullToSync(scrollRef, onPullSync);
 
   // Header tap/click scrolls back to the top (event from App toolbar).
   useEffect(() => {
@@ -340,7 +343,7 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
   );
 
   return (
-    <div className="grid-view flex flex-col h-full bg-gray-50 dark:bg-slate-950">
+    <div className="grid-view relative flex flex-col h-full bg-gray-50 dark:bg-slate-950">
         <div className="px-4 py-3 border-b border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-0 z-10 shrink-0">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 max-w-7xl mx-auto">
                  {/* Title & Count */}
@@ -406,6 +409,8 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
             </div>
         </div>
 
+        <div className="relative flex-1 min-h-0 flex flex-col">
+        {pullIndicator}
         <div
             className="flex-1 overflow-y-auto p-6 pb-20 md:pb-6"
             ref={scrollRef}
@@ -462,6 +467,7 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
                     No notes found matching "{search}"
                 </div>
             )}
+        </div>
         </div>
     </div>
   );

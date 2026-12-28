@@ -1962,6 +1962,7 @@ export default function App() {
                 scrollResetSeq={gridResetSeq[paneIndex] || 0}
                 searchQuery={gridQuery}
                 onSearchQueryChange={setGridQuery}
+                onPullSync={handleSync}
               />
           );
       }
