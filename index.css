@@ -235,8 +235,43 @@ body {
 .cm-editor .cm-task-checkbox {
   margin: 0 4px 0 0;
   vertical-align: middle;
-  cursor: pointer;
+  cursor: grab;
   accent-color: #4f46e5;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+/* List marker = drag handle (see setupListDrag). */
+.cm-editor .cm-list-marker {
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+  border-radius: 3px;
+}
+.cm-editor .cm-list-marker:hover {
+  background: rgba(99, 102, 241, 0.18);
+}
+.cm-editor.cm-list-dragging,
+.cm-editor.cm-list-dragging .cm-list-marker,
+.cm-editor.cm-list-dragging .cm-task-checkbox {
+  cursor: grabbing;
+}
+body.cm-list-dragging-body {
+  user-select: none;
+  -webkit-user-select: none;
+}
+.cm-editor .cm-line.cm-dragging-line {
+  opacity: 0.45;
+  background: rgba(99, 102, 241, 0.08);
+}
+.cm-drop-indicator {
+  position: fixed;
+  height: 2px;
+  border-radius: 1px;
+  background: #10b981;
+  z-index: 60;
+  pointer-events: none;
 }
 .cm-editor .cm-search-match {
   background: rgba(250, 204, 21, 0.55); /* yellow-400 */

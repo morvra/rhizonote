@@ -39,7 +39,7 @@ import {
   toggleFold,
   unfoldEffect,
 } from '@codemirror/language';
-import { blockRange, containingBlock, moveBlockOneLine, parentBlock, swapBlock } from '../utils/blocks';
+import { blockRange, containingBlock, listIndent, moveBlockOneLine, moveListBlock, parentBlock, swapBlock } from '../utils/blocks';
 import {
   closeSearchPanel,
   findNext,
@@ -240,6 +240,18 @@ const flashLineField = StateField.define<number | null>({
   },
 });
 
+// Line range [start, end) currently being drag-moved by its list marker.
+const setDragBlock = StateEffect.define<{ start: number; end: number } | null>();
+const dragBlockField = StateField.define<{ start: number; end: number } | null>({
+  create: () => null,
+  update(value, tr) {
+    for (const effect of tr.effects) {
+      if (effect.is(setDragBlock)) return effect.value;
+    }
+    return value;
+  },
+});
+
 class ImageWidget extends WidgetType {
   constructor(
     readonly url: string,
@@ -346,6 +358,7 @@ function buildDecorations(view: EditorView, ctx: DecorationContext): DecorationS
   const { state } = view;
   const selection = state.selection.main;
   const flashLine = state.field(flashLineField, false);
+  const dragBlock = state.field(dragBlockField, false);
   const editingActive = state.field(editingActiveField, false) ?? false;
 
   // Fence state must be known at the first visible line, so scan from the top.
@@ -370,6 +383,24 @@ function buildDecorations(view: EditorView, ctx: DecorationContext): DecorationS
 
       if (flashLine !== null && flashLine !== undefined && line.number - 1 === flashLine) {
         builder.add(line.from, line.from, Decoration.line({ class: 'cm-flash-line' }));
+      }
+      if (dragBlock && line.number - 1 >= dragBlock.start && line.number - 1 < dragBlock.end) {
+        builder.add(line.from, line.from, Decoration.line({ class: 'cm-dragging-line' }));
+      }
+      // List marker = drag handle. Task lines hide the marker behind the
+      // checkbox widget off the cursor line; the checkbox is the handle
+      // there. Horizontal rules are not list items.
+      const markerMatch = text.match(/^(\s*)([-*+]|\d+[.)])(\s)/);
+      if (markerMatch && !/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(text)) {
+        const markerFrom = line.from + markerMatch[1].length;
+        builder.add(
+          markerFrom,
+          markerFrom + markerMatch[2].length,
+          Decoration.mark({
+            class: 'cm-list-marker',
+            attributes: { 'data-list-line': String(line.number - 1) },
+          }),
+        );
       }
 
       if (isCodeFence(text)) {
@@ -637,6 +668,306 @@ const lineEndMouseSelection = EditorView.mouseSelectionStyle.of((view, event) =>
   };
 });
 
+
+// --- List drag-and-drop by the marker ---
+// Grab a list item by its marker (or its checkbox widget) and drag it
+// to a new position/depth; children move with it (blockRange). The doc
+// is not mutated during the drag — an insertion indicator shows the
+// target, and the drop is a single transaction via moveListBlock.
+// Mouse/pen: drag starts after a small movement threshold; a click
+// without moving places the cursor at the content start (marker) or
+// toggles the task (checkbox). Touch: long-press (400ms, the outline
+// precedent) grabs; a tap keeps the click behavior. Horizontal depth
+// is relative to the grab point at 36px per level, like the outline.
+const LIST_DRAG_PX_PER_LEVEL = 36;
+const LIST_DRAG_LONG_PRESS_MS = 400;
+
+interface ListDragState {
+  pointerId: number;
+  pointerType: string;
+  isCheckbox: boolean;
+  startLine: number;
+  block: { start: number; end: number };
+  oldIndent: number;
+  startX: number;
+  startY: number;
+  lastX: number;
+  lastY: number;
+  baseLeft: number;
+  active: boolean;
+  insertIndex: number;
+  newIndent: number;
+  timer: number | null;
+  scrollTimer: number | null;
+}
+
+function setupListDrag(view: EditorView): () => void {
+  let drag: ListDragState | null = null;
+  let suppressClick = false;
+  const indicator = document.createElement('div');
+  indicator.className = 'cm-drop-indicator';
+  indicator.style.display = 'none';
+  document.body.appendChild(indicator);
+
+  const contentStartOffset = (text: string) =>
+    text.match(/^(\s*)([-*+]|\d+[.)])\s+(\[[ xX]\]\s*)?/)?.[0].length ?? 0;
+
+  const toggleCheckbox = (lineIndex: number) => {
+    const line = view.state.doc.line(lineIndex + 1);
+    const m = line.text.match(/\[[ xX]\]/);
+    if (!m || m.index === undefined) return;
+    const pos = line.from + m.index + 1;
+    const current = view.state.doc.sliceString(pos, pos + 1);
+    view.dispatch({
+      changes: { from: pos, to: pos + 1, insert: current.toLowerCase() === 'x' ? ' ' : 'x' },
+    });
+  };
+
+  const maxIndentFor = (insertIndex: number, lines: string[], block: { start: number; end: number }) => {
+    for (let i = insertIndex - 1; i >= 0; i--) {
+      if (i >= block.start && i < block.end) continue;
+      const l = lines[i];
+      if (l.trim() === '') continue;
+      if (headingLevel(l) > 0) return 0;
+      const li = listIndent(l);
+      if (li !== null) return li + 2;
+      return l.match(/^\s*/)![0].length;
+    }
+    return 0;
+  };
+
+  const computeTarget = (clientX: number, clientY: number) => {
+    if (!drag) return;
+    const lines = docLines(view.state);
+    const contentRect = view.contentDOM.getBoundingClientRect();
+    const x = Math.max(contentRect.left + 2, Math.min(clientX, contentRect.right - 2));
+    const pos = view.posAtCoords({ x, y: clientY });
+    let insertIndex: number;
+    if (pos === null) {
+      insertIndex = clientY < view.documentTop ? 0 : lines.length;
+    } else {
+      const line = view.state.doc.lineAt(pos);
+      const row = view.coordsAtPos(pos);
+      const after = row ? clientY > (row.top + row.bottom) / 2 : false;
+      insertIndex = after ? line.number : line.number - 1;
+    }
+    // Don't drop inside someone else's folded subtree: snap past it.
+    foldedRanges(view.state).between(0, view.state.doc.length, (from, to) => {
+      const headLine = view.state.doc.lineAt(from).number - 1;
+      const lastLine = view.state.doc.lineAt(to).number - 1;
+      const own = headLine >= drag!.block.start && headLine < drag!.block.end;
+      if (!own && insertIndex > headLine && insertIndex <= lastLine) {
+        insertIndex = lastLine + 1;
+      }
+    });
+    // Never into the dragged block's own subtree.
+    if (insertIndex > drag.block.start && insertIndex < drag.block.end) {
+      const topBlock = view.lineBlockAt(view.state.doc.line(drag.block.start + 1).from);
+      const bottomBlock = view.lineBlockAt(view.state.doc.line(drag.block.end).from);
+      const midY = view.documentTop + (topBlock.top + bottomBlock.bottom) / 2;
+      insertIndex = clientY < midY ? drag.block.start : drag.block.end;
+    }
+    const deltaLevels = Math.round((clientX - drag.startX) / LIST_DRAG_PX_PER_LEVEL);
+    const maxIndent = maxIndentFor(insertIndex, lines, drag.block);
+    drag.insertIndex = insertIndex;
+    drag.newIndent = Math.max(0, Math.min(drag.oldIndent + deltaLevels * 2, maxIndent));
+
+    const top =
+      insertIndex < lines.length
+        ? view.documentTop + view.lineBlockAt(view.state.doc.line(insertIndex + 1).from).top
+        : view.documentTop + view.lineBlockAt(view.state.doc.line(lines.length).from).bottom;
+    const left = drag.baseLeft + drag.newIndent * view.defaultCharacterWidth;
+    indicator.style.display = 'block';
+    indicator.style.top = `${top - 1}px`;
+    indicator.style.left = `${left}px`;
+    indicator.style.width = `${Math.max(24, contentRect.right - 8 - left)}px`;
+  };
+
+  const cleanup = () => {
+    if (drag?.timer !== null && drag?.timer !== undefined) window.clearTimeout(drag.timer);
+    if (drag?.scrollTimer !== null && drag?.scrollTimer !== undefined) window.clearInterval(drag.scrollTimer);
+    if (drag?.active) {
+      view.dispatch({ effects: setDragBlock.of(null) });
+      view.dom.classList.remove('cm-list-dragging');
+      document.body.classList.remove('cm-list-dragging-body');
+    }
+    indicator.style.display = 'none';
+    drag = null;
+    window.removeEventListener('pointermove', onPointerMove);
+    window.removeEventListener('pointerup', onPointerUp);
+    window.removeEventListener('pointercancel', onPointerCancel);
+    window.removeEventListener('keydown', onKeyDown, true);
+  };
+
+  const activate = () => {
+    if (!drag || drag.active) return;
+    drag.active = true;
+    drag.timer = null;
+    view.dom.classList.add('cm-list-dragging');
+    document.body.classList.add('cm-list-dragging-body');
+    view.dispatch({ effects: setDragBlock.of({ start: drag.block.start, end: drag.block.end }) });
+    computeTarget(drag.lastX, drag.lastY);
+    // Edge auto-scroll of the outer scroll container (outline precedent).
+    drag.scrollTimer = window.setInterval(() => {
+      if (!drag?.active) return;
+      const scroller = view.dom.closest('.editor-scroll') as HTMLElement | null;
+      if (!scroller) return;
+      const rect = scroller.getBoundingClientRect();
+      const edge = 48;
+      const y = drag.lastY;
+      if (y < rect.top + edge) scroller.scrollTop -= Math.max(2, (rect.top + edge - y) / 4);
+      else if (y > rect.bottom - edge) scroller.scrollTop += Math.max(2, (y - (rect.bottom - edge)) / 4);
+      else return;
+      computeTarget(drag.lastX, drag.lastY);
+    }, 16);
+  };
+
+  const drop = () => {
+    if (!drag) return;
+    const lines = docLines(view.state);
+    const result = moveListBlock(lines, drag.startLine, drag.insertIndex, drag.newIndent);
+    suppressClick = true;
+    window.setTimeout(() => { suppressClick = false; }, 300);
+    if (!result || result.lines.every((l, i) => l === lines[i])) return;
+    // Replace only the differing span so folds/selection elsewhere map
+    // through untouched; still a single transaction (one undo).
+    let first = 0;
+    while (first < lines.length && result.lines[first] === lines[first]) first++;
+    let last = lines.length - 1;
+    while (last > first && result.lines[last] === lines[last]) last--;
+    const from = view.state.doc.line(first + 1).from;
+    const to = last + 1 < lines.length ? view.state.doc.line(last + 2).from : view.state.doc.length;
+    const insert =
+      result.lines.slice(first, last + 1).join('\n') + (last + 1 < lines.length ? '\n' : '');
+    const movedOffset =
+      result.lines.slice(0, result.movedStart).join('\n').length +
+      (result.movedStart ? 1 : 0) +
+      contentStartOffset(result.lines[result.movedStart]);
+    view.dispatch({
+      changes: { from, to, insert },
+      selection: { anchor: movedOffset },
+      effects: setDragBlock.of(null),
+      scrollIntoView: true,
+      userEvent: 'move',
+    });
+    // cleanup() would dispatch setDragBlock again; mark inactive first.
+    drag.active = false;
+    view.dom.classList.remove('cm-list-dragging');
+    document.body.classList.remove('cm-list-dragging-body');
+  };
+
+  const onPointerMove = (e: PointerEvent) => {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    drag.lastX = e.clientX;
+    drag.lastY = e.clientY;
+    if (!drag.active) {
+      const dist = Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY);
+      if (drag.pointerType === 'touch') {
+        // Movement before the long-press fires cancels the grab.
+        if (dist > 10) cleanup();
+        return;
+      }
+      if (dist <= 4) return;
+      activate();
+    }
+    e.preventDefault();
+    computeTarget(e.clientX, e.clientY);
+  };
+
+  const onPointerUp = (e: PointerEvent) => {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    const wasActive = drag.active;
+    const { isCheckbox, startLine } = drag;
+    if (wasActive) {
+      drop();
+    } else if (isCheckbox) {
+      toggleCheckbox(startLine);
+      suppressClick = true;
+      window.setTimeout(() => { suppressClick = false; }, 300);
+    } else {
+      const line = view.state.doc.line(startLine + 1);
+      view.dispatch({ selection: { anchor: line.from + contentStartOffset(line.text) } });
+      view.focus();
+    }
+    cleanup();
+  };
+
+  const onPointerCancel = (e: PointerEvent) => {
+    if (drag && e.pointerId === drag.pointerId) cleanup();
+  };
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (drag?.active && e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      suppressClick = true;
+      window.setTimeout(() => { suppressClick = false; }, 300);
+      cleanup();
+    }
+  };
+
+  const onPointerDown = (e: PointerEvent) => {
+    if (drag) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const target = e.target as HTMLElement;
+    const marker = target.closest('.cm-list-marker') as HTMLElement | null;
+    const checkbox = target.closest('.cm-task-checkbox') as HTMLElement | null;
+    if (!marker && !checkbox) return;
+    const lines = docLines(view.state);
+    const lineIndex = marker
+      ? Number(marker.dataset.listLine)
+      : view.state.doc.lineAt(view.posAtDOM(checkbox!)).number - 1;
+    const oldIndent = listIndent(lines[lineIndex] ?? '');
+    if (oldIndent === null) return;
+    // Claim the gesture: no text selection, no scroll from the handle,
+    // no compatibility click (tap behavior is handled on pointerup).
+    e.preventDefault();
+    e.stopPropagation();
+    const rect = (marker ?? checkbox!).getBoundingClientRect();
+    drag = {
+      pointerId: e.pointerId,
+      pointerType: e.pointerType,
+      isCheckbox: !!checkbox,
+      startLine: lineIndex,
+      block: blockRange(lines, lineIndex),
+      oldIndent,
+      startX: e.clientX,
+      startY: e.clientY,
+      lastX: e.clientX,
+      lastY: e.clientY,
+      baseLeft: rect.left - oldIndent * view.defaultCharacterWidth,
+      active: false,
+      insertIndex: lineIndex,
+      newIndent: oldIndent,
+      timer: null,
+      scrollTimer: null,
+    };
+    if (e.pointerType === 'touch') {
+      drag.timer = window.setTimeout(activate, LIST_DRAG_LONG_PRESS_MS);
+    }
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerCancel);
+    window.addEventListener('keydown', onKeyDown, true);
+  };
+
+  const onClickCapture = (e: MouseEvent) => {
+    if (suppressClick) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  };
+
+  view.dom.addEventListener('pointerdown', onPointerDown, true);
+  view.dom.addEventListener('click', onClickCapture, true);
+  return () => {
+    cleanup();
+    view.dom.removeEventListener('pointerdown', onPointerDown, true);
+    view.dom.removeEventListener('click', onClickCapture, true);
+    indicator.remove();
+  };
+}
+
 const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProps>(
   (props, ref) => {
     const rootRef = useRef<HTMLDivElement>(null);
@@ -791,7 +1122,7 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
           }
           update(update: ViewUpdate) {
             const forced = update.transactions.some((tr) =>
-              tr.effects.some((e) => e.is(forceDecorations) || e.is(setFlashLine) || e.is(setEditingActive) || e.is(setSearchQuery)),
+              tr.effects.some((e) => e.is(forceDecorations) || e.is(setFlashLine) || e.is(setEditingActive) || e.is(setSearchQuery) || e.is(setDragBlock)),
             );
             if (update.docChanged || update.viewportChanged || update.selectionSet || forced) {
               this.decorations = buildDecorations(update.view, {
@@ -1054,6 +1385,7 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
           }),
           placeholder('Start typing...'),
           flashLineField,
+          dragBlockField,
           editingActiveField,
           decorationPlugin,
           lineEndMouseSelection,
@@ -1295,6 +1627,7 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
 
       const view = new EditorView({ state, parent: rootRef.current });
       viewRef.current = view;
+      const teardownListDrag = setupListDrag(view);
 
       if (sessionNoteId && !duplicateMount) {
         const anchors = loadFoldAnchors(sessionNoteId);
@@ -1402,6 +1735,7 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
         view.dom.removeEventListener('pointerdown', onPointerDown);
         view.dom.removeEventListener('pointerup', onPointerUp);
         view.dom.removeEventListener('keydown', markEditing);
+        teardownListDrag();
         view.destroy();
         viewRef.current = null;
       };

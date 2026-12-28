@@ -216,3 +216,172 @@ export function parentBlock(lines: string[], index: number): BlockRange | null {
   }
   return null;
 }
+
+// --- Drag-and-drop list block move ---
+
+const NUMBERED_ITEM = /^(\s*)(\d+)([.)])(\s.*)?$/;
+
+interface NumberedGroup {
+  /** Line indexes of the numbered items at the group's indent. */
+  items: number[];
+  indent: number;
+  /** Number written on the group's first item. */
+  firstNumber: number;
+}
+
+/**
+ * The numbered-list group at `indent` touching `anchor` (an item index,
+ * or a gap between anchor-1 and anchor). Items of the group may be
+ * separated by deeper-indented lines (children/continuations); a blank
+ * line or anything else at or above the group indent ends the group, so
+ * blank-separated lists and child groups under different parents never
+ * merge.
+ */
+function numberedGroupAt(
+  lines: string[],
+  indent: number,
+  anchor: number,
+): NumberedGroup | null {
+  const isItem = (i: number) => {
+    const m = lines[i]?.match(NUMBERED_ITEM);
+    return m !== null && m !== undefined && m[1].length === indent;
+  };
+  // Find a seed item at or adjacent to the anchor, scanning outward
+  // over deeper/blank lines only.
+  let seed = -1;
+  for (const dir of [1, -1] as const) {
+    let i = dir === 1 ? anchor : anchor - 1;
+    while (i >= 0 && i < lines.length) {
+      const l = lines[i];
+      if (l.trim() === '') break;
+      if (isItem(i)) { seed = i; break; }
+      const li = l.match(/^\s*/)![0].length;
+      if (li > indent) { i += dir; continue; }
+      break;
+    }
+    if (seed !== -1) break;
+  }
+  if (seed === -1) return null;
+
+  const items = [seed];
+  for (const dir of [1, -1] as const) {
+    let i = seed + dir;
+    while (i >= 0 && i < lines.length) {
+      const l = lines[i];
+      if (l.trim() === '') break;
+      if (isItem(i)) { items.push(i); i += dir; continue; }
+      const li = l.match(/^\s*/)![0].length;
+      if (li > indent) { i += dir; continue; }
+      break;
+    }
+  }
+  items.sort((a, b) => a - b);
+  const firstNumber = parseInt(lines[items[0]].match(NUMBERED_ITEM)![2], 10);
+  return { items, indent, firstNumber };
+}
+
+function renumberGroup(lines: string[], group: NumberedGroup, start: number): void {
+  group.items.forEach((lineIndex, k) => {
+    const m = lines[lineIndex].match(NUMBERED_ITEM)!;
+    lines[lineIndex] = `${m[1]}${start + k}${m[3]}${m[4] ?? ''}`;
+  });
+}
+
+/**
+ * Move the list block starting at `startIndex` (item plus its children)
+ * to before `insertIndex` in the original line array (0..lines.length;
+ * dropping outside any list is fine), reindenting the whole block so
+ * the head item sits at `newIndent` spaces. Returns null when the start
+ * line is not a list item or the drop point is inside the block itself
+ * (its own subtree); dropping at either boundary reindents in place.
+ *
+ * Numbered lists: only the groups the move actually touched are
+ * renumbered — the source group the item left (or the two groups a
+ * removed bullet was separating) and the destination group it joined.
+ * Each keeps its original first number as the starting offset, so
+ * intentional offsets survive; unrelated groups elsewhere, and nested
+ * numbered children inside the moved block, are left untouched.
+ */
+export function moveListBlock(
+  lines: string[],
+  startIndex: number,
+  insertIndex: number,
+  newIndent: number,
+): SwapResult | null {
+  const oldIndent = listIndent(lines[startIndex] ?? '');
+  if (oldIndent === null) return null;
+  const block = blockRange(lines, startIndex);
+  insertIndex = Math.max(0, Math.min(insertIndex, lines.length));
+  if (insertIndex > block.start && insertIndex < block.end) return null;
+  const targetIndent = Math.max(0, newIndent);
+
+  const headNumbered = NUMBERED_ITEM.test(lines[startIndex]);
+  const sourceGroupBefore = headNumbered
+    ? numberedGroupAt(lines, oldIndent, startIndex)
+    : null;
+
+  const rest = [...lines.slice(0, block.start), ...lines.slice(block.end)];
+  const insertAt =
+    insertIndex > block.start
+      ? insertIndex - (block.end - block.start)
+      : insertIndex;
+
+  // Destination group as it stands before insertion (in `rest`), and
+  // the source-side group left behind at the removal point.
+  const destGroupBefore = headNumbered
+    ? numberedGroupAt(rest, targetIndent, insertAt)
+    : null;
+  const sourceGroupAfter = numberedGroupAt(rest, oldIndent, block.start);
+
+  const delta = targetIndent - oldIndent;
+  const movedBlock = lines.slice(block.start, block.end).map((l) => {
+    if (l.trim() === '' || delta === 0) return l;
+    if (delta > 0) return ' '.repeat(delta) + l;
+    const remove = Math.min(-delta, l.match(/^\s*/)![0].length);
+    return l.slice(remove);
+  });
+
+  const out = [
+    ...rest.slice(0, insertAt),
+    ...movedBlock,
+    ...rest.slice(insertAt),
+  ];
+  const movedStart = insertAt;
+  // Where the removal gap ended up in the result.
+  const sourceGap =
+    insertAt <= block.start ? block.start + movedBlock.length : block.start;
+
+  const renumbered = new Set<number>();
+  const renumberAt = (indent: number, anchor: number, start: number) => {
+    const group = numberedGroupAt(out, indent, anchor);
+    if (!group || group.items.some((i) => renumbered.has(i))) return;
+    renumberGroup(out, group, start);
+    group.items.forEach((i) => renumbered.add(i));
+  };
+
+  if (headNumbered) {
+    // Destination group keeps its pre-insertion offset; a lone numbered
+    // item dropped outside any group keeps its own number.
+    const ownNumber = parseInt(lines[startIndex].match(NUMBERED_ITEM)![2], 10);
+    // Moving within the same group: the offset is the group's original
+    // first number, not whatever the removal left at the head.
+    const sameGroup =
+      destGroupBefore !== null &&
+      sourceGroupAfter !== null &&
+      destGroupBefore.items.some((i) => sourceGroupAfter.items.includes(i));
+    const start = sameGroup
+      ? sourceGroupBefore!.firstNumber
+      : destGroupBefore?.firstNumber ?? ownNumber;
+    renumberAt(targetIndent, movedStart, start);
+  }
+  if (sourceGroupAfter) {
+    // Source group keeps the offset it had before the item left (so
+    // removing the first item shifts the rest down to fill in). When a
+    // bullet was removed from between two numbered groups, the merged
+    // group keeps the earlier group's offset.
+    const start = sourceGroupBefore?.firstNumber ?? sourceGroupAfter.firstNumber;
+    renumberAt(oldIndent, sourceGap, start);
+  }
+
+  return { lines: out, movedStart };
+}

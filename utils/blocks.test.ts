@@ -88,3 +88,88 @@ describe('moveBlockOneLine / parentBlock', () => {
     expect(parentBlock(doc, 0)).toBeNull();
   });
 });
+
+import { moveListBlock } from './blocks';
+describe('moveListBlock', () => {
+  it('moves an item with children and grandchildren', () => {
+    const lines = ['- a', '  - ax', '    - axx', '- b', '- c'];
+    const r = moveListBlock(lines, 0, 5, 0)!;
+    expect(r.lines).toEqual(['- b', '- c', '- a', '  - ax', '    - axx']);
+    expect(r.movedStart).toBe(2);
+  });
+  it('reindents deeper and shallower, children keep relative depth', () => {
+    const lines = ['- a', '- b', '  - bx'];
+    expect(moveListBlock(lines, 1, 1, 2)!.lines).toEqual(['- a', '  - b', '    - bx']);
+    const deep = ['- a', '  - b', '    - bx', '- c'];
+    expect(moveListBlock(deep, 1, 4, 0)!.lines).toEqual(['- a', '- c', '- b', '  - bx']);
+  });
+  it('drops outside any list, between plain lines', () => {
+    const lines = ['intro', '- a', '  - ax', 'middle', 'tail'];
+    const r = moveListBlock(lines, 1, 4, 0)!;
+    expect(r.lines).toEqual(['intro', 'middle', '- a', '  - ax', 'tail']);
+  });
+  it('rejects dropping into its own subtree and non-list starts', () => {
+    const lines = ['- a', '  - ax', '- b'];
+    expect(moveListBlock(lines, 0, 1, 2)).toBeNull();
+    expect(moveListBlock(['plain', '- a'], 0, 2, 0)).toBeNull();
+  });
+  it('renumbers source and destination numbered groups', () => {
+    const lines = ['1. a', '2. b', '3. c', '', '1. x', '2. y'];
+    const r = moveListBlock(lines, 1, 6, 0)!;
+    expect(r.lines).toEqual(['1. a', '2. c', '', '1. x', '2. y', '3. b']);
+  });
+  it('renumbers when the first item leaves or joins at the head', () => {
+    const lines = ['1. a', '2. b', '3. c', '', '5. x', '6. y'];
+    const r = moveListBlock(lines, 0, 4, 0)!;
+    // Source fills in from 1; destination keeps its offset of 5.
+    expect(r.lines).toEqual(['1. b', '2. c', '', '5. a', '6. x', '7. y']);
+  });
+  it('moving within one numbered group renumbers the whole group', () => {
+    const lines = ['1. a', '2. b', '3. c'];
+    expect(moveListBlock(lines, 0, 3, 0)!.lines).toEqual(['1. b', '2. c', '3. a']);
+    expect(moveListBlock(lines, 2, 0, 0)!.lines).toEqual(['1. c', '2. a', '3. b']);
+  });
+  it('nested numbered children are untouched and do not break the group', () => {
+    const lines = [
+      '1. a',
+      '   1. ax',
+      '   2. ay',
+      '2. b',
+      '3. c',
+      '',
+      '7. elsewhere',
+      '9. untouched offset',
+    ];
+    const r = moveListBlock(lines, 3, 0, 0)!;
+    expect(r.lines).toEqual([
+      '1. b',
+      '2. a',
+      '   1. ax',
+      '   2. ay',
+      '3. c',
+      '',
+      '7. elsewhere',
+      '9. untouched offset',
+    ]);
+  });
+  it('numbered item nested under a new parent renumbers that child group', () => {
+    const lines = ['- p', '  1. x', '  2. y', '1. a', '2. b'];
+    const r = moveListBlock(lines, 3, 3, 2)!;
+    expect(r.lines).toEqual(['- p', '  1. x', '  2. y', '  3. a', '1. b']);
+  });
+  it('a lone numbered item dropped outside a list keeps its number', () => {
+    const lines = ['1. a', '2. b', 'plain'];
+    const r = moveListBlock(lines, 1, 3, 0)!;
+    expect(r.lines).toEqual(['1. a', 'plain', '2. b']);
+  });
+});
+describe('moveListBlock renumber edge cases', () => {
+  it('removing a bullet between numbered groups merges and renumbers them', () => {
+    const lines = ['1. a', '- x', '5. b', '6. c', 'tail'];
+    const r = moveListBlock(lines, 1, 5, 0)!;
+    expect(r.lines).toEqual(['1. a', '2. b', '3. c', 'tail', '- x']);
+  });
+  it('clamps an out-of-range insert index to the end', () => {
+    expect(moveListBlock(['- a', '- b'], 0, 99, 0)!.lines).toEqual(['- b', '- a']);
+  });
+});
