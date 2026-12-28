@@ -712,6 +712,29 @@ function setupListDrag(view: EditorView): () => void {
   const contentStartOffset = (text: string) =>
     text.match(/^(\s*)([-*+]|\d+[.)])\s+(\[[ xX]\]\s*)?/)?.[0].length ?? 0;
 
+
+  // The marker glyph is a small target on touch, so also accept presses
+  // in the zone from the line's left edge to just past the content start.
+  const findHandle = (clientX: number, clientY: number, target: HTMLElement) => {
+    const marker = target.closest('.cm-list-marker') as HTMLElement | null;
+    const checkbox = target.closest('.cm-task-checkbox') as HTMLElement | null;
+    if (marker || checkbox) {
+      const lineIndex = marker
+        ? Number(marker.dataset.listLine)
+        : view.state.doc.lineAt(view.posAtDOM(checkbox!)).number - 1;
+      return { lineIndex, isCheckbox: !!checkbox, el: (marker ?? checkbox)! };
+    }
+    const pos = view.posAtCoords({ x: clientX, y: clientY });
+    if (pos === null) return null;
+    const line = view.state.doc.lineAt(pos);
+    if (listIndent(line.text) === null) return null;
+    const contentPos = line.from + contentStartOffset(line.text);
+    const coords = view.coordsAtPos(contentPos);
+    if (!coords || clientX > coords.left + 12) return null;
+    const isTask = /^\s*[-*+]\s+\[[ xX]\]/.test(line.text);
+    return { lineIndex: line.number - 1, isCheckbox: isTask, el: null as HTMLElement | null };
+  };
+
   const toggleCheckbox = (lineIndex: number) => {
     const line = view.state.doc.line(lineIndex + 1);
     const m = line.text.match(/\[[ xX]\]/);
@@ -910,14 +933,10 @@ function setupListDrag(view: EditorView): () => void {
   const onPointerDown = (e: PointerEvent) => {
     if (drag) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    const target = e.target as HTMLElement;
-    const marker = target.closest('.cm-list-marker') as HTMLElement | null;
-    const checkbox = target.closest('.cm-task-checkbox') as HTMLElement | null;
-    if (!marker && !checkbox) return;
+    const handle = findHandle(e.clientX, e.clientY, e.target as HTMLElement);
+    if (!handle) return;
     const lines = docLines(view.state);
-    const lineIndex = marker
-      ? Number(marker.dataset.listLine)
-      : view.state.doc.lineAt(view.posAtDOM(checkbox!)).number - 1;
+    const lineIndex = handle.lineIndex;
     const oldIndent = listIndent(lines[lineIndex] ?? '');
     if (oldIndent === null) return;
     // Claim the gesture: no text selection, no scroll from the handle,
@@ -926,11 +945,14 @@ function setupListDrag(view: EditorView): () => void {
     e.stopPropagation();
     document.body.classList.add('cm-list-dragging-body');
     window.getSelection()?.removeAllRanges();
-    const rect = (marker ?? checkbox!).getBoundingClientRect();
+    const lineForRect = view.state.doc.line(lineIndex + 1);
+    const rect = handle.el
+      ? handle.el.getBoundingClientRect()
+      : view.coordsAtPos(lineForRect.from + (listIndent(lineForRect.text) ?? 0)) ?? { left: e.clientX };
     drag = {
       pointerId: e.pointerId,
       pointerType: e.pointerType,
-      isCheckbox: !!checkbox,
+      isCheckbox: handle.isCheckbox,
       startLine: lineIndex,
       block: blockRange(lines, lineIndex),
       oldIndent,
@@ -962,8 +984,8 @@ function setupListDrag(view: EditorView): () => void {
   };
 
   const onTouchStart = (e: TouchEvent) => {
-    const target = e.target as HTMLElement;
-    if (target.closest('.cm-list-marker, .cm-task-checkbox')) e.preventDefault();
+    const t = e.touches[0];
+    if (t && findHandle(t.clientX, t.clientY, e.target as HTMLElement)) e.preventDefault();
   };
   const onSelectStart = (e: Event) => {
     if (drag) e.preventDefault();
