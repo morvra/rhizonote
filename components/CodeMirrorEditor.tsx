@@ -789,8 +789,8 @@ function setupListDrag(view: EditorView): () => void {
     if (drag?.active) {
       view.dispatch({ effects: setDragBlock.of(null) });
       view.dom.classList.remove('cm-list-dragging');
-      document.body.classList.remove('cm-list-dragging-body');
     }
+    document.body.classList.remove('cm-list-dragging-body');
     indicator.style.display = 'none';
     drag = null;
     window.removeEventListener('pointermove', onPointerMove);
@@ -803,6 +803,7 @@ function setupListDrag(view: EditorView): () => void {
     if (!drag || drag.active) return;
     drag.active = true;
     drag.timer = null;
+    window.getSelection()?.removeAllRanges();
     view.dom.classList.add('cm-list-dragging');
     document.body.classList.add('cm-list-dragging-body');
     view.dispatch({ effects: setDragBlock.of({ start: drag.block.start, end: drag.block.end }) });
@@ -923,6 +924,8 @@ function setupListDrag(view: EditorView): () => void {
     // no compatibility click (tap behavior is handled on pointerup).
     e.preventDefault();
     e.stopPropagation();
+    document.body.classList.add('cm-list-dragging-body');
+    window.getSelection()?.removeAllRanges();
     const rect = (marker ?? checkbox!).getBoundingClientRect();
     drag = {
       pointerId: e.pointerId,
@@ -958,11 +961,28 @@ function setupListDrag(view: EditorView): () => void {
     }
   };
 
+  const onTouchStart = (e: TouchEvent) => {
+    const target = e.target as HTMLElement;
+    if (target.closest('.cm-list-marker, .cm-task-checkbox')) e.preventDefault();
+  };
+  const onSelectStart = (e: Event) => {
+    if (drag) e.preventDefault();
+  };
+  const onContextMenu = (e: Event) => {
+    const target = e.target as HTMLElement;
+    if (drag || target.closest('.cm-list-marker, .cm-task-checkbox')) e.preventDefault();
+  };
   view.dom.addEventListener('pointerdown', onPointerDown, true);
+  view.dom.addEventListener('touchstart', onTouchStart, { capture: true, passive: false });
+  view.dom.addEventListener('selectstart', onSelectStart, true);
+  view.dom.addEventListener('contextmenu', onContextMenu, true);
   view.dom.addEventListener('click', onClickCapture, true);
   return () => {
     cleanup();
     view.dom.removeEventListener('pointerdown', onPointerDown, true);
+    view.dom.removeEventListener('touchstart', onTouchStart, true);
+    view.dom.removeEventListener('selectstart', onSelectStart, true);
+    view.dom.removeEventListener('contextmenu', onContextMenu, true);
     view.dom.removeEventListener('click', onClickCapture, true);
     indicator.remove();
   };
