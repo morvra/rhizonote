@@ -1678,6 +1678,8 @@ export default function App() {
         y: e.touches[0].clientY
     };
     const target = e.target as HTMLElement;
+    // List drag handles own the gesture; no sidebar swipe from them.
+    if (target.closest('.cm-list-marker, .cm-task-checkbox')) { swipeRef.current = null; return; }
     const cm = target.closest('.cm-editor');
     const editing = target.closest('input, textarea, select') || (cm && !cm.classList.contains('cm-keyboard-closed'));
     swipeRef.current = (!editing && e.touches[0].clientX >= 40 && e.touches[0].clientX <= window.innerWidth - 40)
@@ -1686,6 +1688,7 @@ export default function App() {
   };
 
   const handleTouchMove = (e: React.TouchEvent) => {
+    if (document.body.classList.contains('cm-list-dragging-body')) return;
     const swipe = swipeRef.current;
     if (!swipe || swipe.cancelled || e.touches.length !== 1 || window.innerWidth >= 768) return;
     const dx = e.touches[0].clientX - swipe.x;
