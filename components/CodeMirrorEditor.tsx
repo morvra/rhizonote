@@ -1235,6 +1235,7 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
       // Cosense-style list input: Space at line start inserts "- ";
       // Space at content start indents one level (2 spaces at line head);
       // Backspace at content start outdents, then removes the marker.
+      let lastCosenseSpaceAt = 0;
       const cosenseSpace = (view: EditorView): boolean => {
         if (view.composing) return false;
         const { state } = view;
@@ -1246,6 +1247,7 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
         if (listMatch) {
           const contentStart = listMatch[0].length;
           if (col !== contentStart) return false;
+          lastCosenseSpaceAt = Date.now();
           view.dispatch({
             changes: { from: line.from, insert: '  ' },
             selection: { anchor: sel.head + 2 },
@@ -1253,6 +1255,7 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
           return true;
         }
         if (col === 0) {
+          lastCosenseSpaceAt = Date.now();
           view.dispatch({
             changes: { from: line.from, insert: '- ' },
             selection: { anchor: line.from + 2 },
@@ -1433,6 +1436,45 @@ const CodeMirrorEditor = forwardRef<CodeMirrorEditorHandle, CodeMirrorEditorProp
       const sessionNoteId = propsRef.current.currentNoteId;
       const duplicateMount = sessionNoteId ? registerEditorMount(sessionNoteId) : false;
       const extensions = [
+          // iOS virtual keyboard: the Space keymap runs (inserting "- ")
+          // but the keyboard still inserts its own space afterwards,
+          // giving "-  ". Intercept the raw single-space insertion
+          // transaction itself and turn it into the Cosense action.
+          EditorState.transactionFilter.of((tr) => {
+            if (!tr.docChanged || tr.isUserEvent('input.type.compose')) return tr;
+            const sel = tr.startState.selection.main;
+            if (sel.from !== sel.to) return tr;
+            let change: { from: number; to: number; insert: string } | null = null;
+            let count = 0;
+            tr.changes.iterChanges((fromA, toA, _fromB, _toB, inserted) => {
+              count++;
+              change = { from: fromA, to: toA, insert: inserted.toString() };
+            });
+            if (count !== 1 || !change) return tr;
+            const c = change as { from: number; to: number; insert: string };
+            if (c.insert !== ' ' || c.from !== c.to || c.from !== sel.head) return tr;
+            if (Date.now() - lastCosenseSpaceAt < 150) return {};
+            const line = tr.startState.doc.lineAt(sel.head);
+            const col = sel.head - line.from;
+            const listMatch = line.text.match(/^( *)([-*]|\d+\.)( +)(\[[ x]\] )?/);
+            if (listMatch && col === listMatch[0].length) {
+              lastCosenseSpaceAt = Date.now();
+              return {
+                changes: { from: line.from, insert: '  ' },
+                selection: { anchor: sel.head + 2 },
+                annotations: [Transaction.userEvent.of('input.type')],
+              };
+            }
+            if (!listMatch && col === 0) {
+              lastCosenseSpaceAt = Date.now();
+              return {
+                changes: { from: line.from, insert: '- ' },
+                selection: { anchor: line.from + 2 },
+                annotations: [Transaction.userEvent.of('input.type')],
+              };
+            }
+            return tr;
+          }),
           history(),
           search({
             top: true,
