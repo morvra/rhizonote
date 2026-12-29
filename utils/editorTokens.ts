@@ -89,6 +89,37 @@ export function isCodeFence(line: string): boolean {
   return line.trimStart().startsWith('```');
 }
 
+export interface ImageRowItem {
+  url: string;
+  alt: string;
+  /** Set for linked images [![alt](src)](href). */
+  href?: string;
+}
+
+const IMAGE_ROW_ITEM = /\[!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)\]\(([^)\s]+)\)|!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
+
+/**
+ * When the whole line is 2+ images (whitespace between allowed, linked
+ * images included), return them in order; otherwise null. Mixed
+ * text+image lines and single images return null.
+ */
+export function imageRowLine(line: string): ImageRowItem[] | null {
+  const items: ImageRowItem[] = [];
+  IMAGE_ROW_ITEM.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let lastEnd = 0;
+  let covered = '';
+  while ((match = IMAGE_ROW_ITEM.exec(line)) !== null) {
+    covered += line.slice(lastEnd, match.index);
+    lastEnd = match.index + match[0].length;
+    if (match[3] !== undefined) items.push({ alt: match[1], url: match[2], href: match[3] });
+    else items.push({ alt: match[4], url: match[5] });
+  }
+  covered += line.slice(lastEnd);
+  if (items.length < 2 || covered.trim() !== '') return null;
+  return items;
+}
+
 /** When the whole line is a single image, return its token; otherwise null. */
 export function imageOnlyLine(line: string): EditorToken | null {
   const tokens = tokenizeLine(line).filter((t) => t.type === 'image');

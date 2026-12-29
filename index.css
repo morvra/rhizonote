@@ -314,6 +314,46 @@ body.cm-list-dragging-body {
   display: block;
   max-height: 480px;
 }
+.cm-editor .cm-image-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  line-height: 0;
+  font-size: 0;
+}
+.cm-editor .cm-image-row img {
+  height: 240px;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  border-radius: 8px;
+  border: 1px solid #e5e7eb; /* gray-200 */
+  cursor: pointer;
+}
+.dark .cm-editor .cm-image-row img {
+  border-color: #1e293b; /* slate-800 */
+}
+/* Preview (reading view) image rows: same shape as the editor row. */
+.img-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  line-height: 0;
+}
+.img-row img {
+  height: 240px;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  border-radius: 8px;
+  border: 1px solid #e5e7eb; /* gray-200 */
+}
+.dark .img-row img {
+  border-color: #1e293b; /* slate-800 */
+}
+.theme-rhizoroji .img-row img {
+  border-color: var(--rz-border);
+}
 .cm-editor .cm-image-error {
   color: #94a3b8;
   font-size: 0.85em;

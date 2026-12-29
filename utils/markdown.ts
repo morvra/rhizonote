@@ -26,6 +26,35 @@ const escapeHtml = (text: string) =>
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
 
+// A line of only 2+ images (linked images included) renders as a
+// horizontal row (.img-row in index.css): equal height, no cropping,
+// wraps when it doesn't fit. Same detection as the editor's
+// imageRowLine (utils/editorTokens.ts).
+const IMAGE_ROW_ITEM = /\[!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)\]\(([^)\s]+)\)|!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
+
+export const imageRowHtml = (line: string): string | null => {
+    const items: { alt: string; src: string; href?: string }[] = [];
+    let covered = '';
+    let lastEnd = 0;
+    IMAGE_ROW_ITEM.lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = IMAGE_ROW_ITEM.exec(line)) !== null) {
+        covered += line.slice(lastEnd, match.index);
+        lastEnd = match.index + match[0].length;
+        if (match[3] !== undefined) items.push({ alt: match[1], src: match[2], href: match[3] });
+        else items.push({ alt: match[4], src: match[5] });
+    }
+    covered += line.slice(lastEnd);
+    if (items.length < 2 || covered.trim() !== '') return null;
+    const imgs = items.map((item) => {
+        const img = `<img src="${escapeHtml(item.src)}" alt="${escapeHtml(item.alt)}" loading="lazy" />`;
+        return item.href
+            ? `<a href="${escapeHtml(item.href)}" target="_blank" rel="noopener noreferrer">${img}</a>`
+            : img;
+    }).join('');
+    return `<div class="img-row">${imgs}</div>`;
+};
+
 // Simple Markdown Parser for Preview Mode
 export const parseInline = (text: string, existingTitles?: Set<string>) => {
     const placeholders: string[] = [];
@@ -206,6 +235,12 @@ export const renderMarkdown = (content: string, existingTitles?: Set<string>) =>
         const ytId = youtubeIdFromLine(line);
         if (ytId) {
             html += youtubeEmbedHtml(ytId);
+            continue;
+        }
+
+        const imgRow = imageRowHtml(line);
+        if (imgRow) {
+            html += imgRow;
             continue;
         }
 

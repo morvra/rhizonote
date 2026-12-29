@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cycleListMarker, headingLevel, toggleTaskCheckbox, cycleLinesMarker, mergeLines, imageOnlyLine, isCodeFence, tokenizeLine } from './editorTokens';
+import { cycleListMarker, headingLevel, toggleTaskCheckbox, cycleLinesMarker, mergeLines, imageOnlyLine, imageRowLine, isCodeFence, tokenizeLine } from './editorTokens';
 
 describe('tokenizeLine', () => {
   it('finds wiki links, images, links and bare URLs', () => {
@@ -49,6 +49,25 @@ describe('headingLevel / isCodeFence / imageOnlyLine', () => {
     );
     expect(imageOnlyLine('text ![a](https://example.com/a.png)')).toBeNull();
     expect(imageOnlyLine('no image')).toBeNull();
+  });
+
+  it('imageRowLine finds 2+ image-only lines, linked images included', () => {
+    expect(
+      imageRowLine('![a](https://example.com/a.png) ![b](https://example.com/b.png)'),
+    ).toEqual([
+      { alt: 'a', url: 'https://example.com/a.png' },
+      { alt: 'b', url: 'https://example.com/b.png' },
+    ]);
+    expect(
+      imageRowLine('[![a](https://example.com/a.png)](https://example.com)![](https://example.com/b.png)'),
+    ).toEqual([
+      { alt: 'a', url: 'https://example.com/a.png', href: 'https://example.com' },
+      { alt: '', url: 'https://example.com/b.png' },
+    ]);
+    expect(imageRowLine('![a](https://example.com/a.png)')).toBeNull();
+    expect(
+      imageRowLine('text ![a](https://example.com/a.png) ![b](https://example.com/b.png)'),
+    ).toBeNull();
   });
 });
 

@@ -61,6 +61,25 @@ describe('renderMarkdown', () => {
     expect(__html).not.toContain('$Three');
   });
 
+  it('renders 2+ image-only lines as an image row, single/mixed unchanged', () => {
+    const row = renderMarkdown(
+      '![a](https://example.com/a.png) [![b](https://example.com/b.png)](https://example.com)',
+    ).__html;
+    expect(row).toContain('<div class="img-row">');
+    expect(row).toContain('<img src="https://example.com/a.png" alt="a"');
+    expect(row).toContain('<a href="https://example.com"');
+    const single = renderMarkdown('![a](https://example.com/a.png)').__html;
+    expect(single).not.toContain('img-row');
+    const mixed = renderMarkdown(
+      'text ![a](https://example.com/a.png) ![b](https://example.com/b.png)',
+    ).__html;
+    expect(mixed).not.toContain('img-row');
+    const fenced = renderMarkdown(
+      '```\n![a](https://example.com/a.png) ![b](https://example.com/b.png)\n```',
+    ).__html;
+    expect(fenced).not.toContain('img-row');
+  });
+
   it('renders tasks as checkboxes with a stable index', () => {
     const { __html } = renderMarkdown('- [ ] todo\n- [x] done');
     expect(__html).toContain('data-task-index="0"');

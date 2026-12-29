@@ -52,7 +52,7 @@ import {
 } from '@codemirror/search';
 import { Note } from '../types';
 import WikiLinkPopup from './WikiLinkPopup';
-import { cycleListMarker, headingLevel, toggleTaskCheckbox, cycleLinesMarker, mergeLines, imageOnlyLine, isCodeFence, tokenizeLine } from '../utils/editorTokens';
+import { cycleListMarker, headingLevel, toggleTaskCheckbox, cycleLinesMarker, mergeLines, imageOnlyLine, imageRowLine, isCodeFence, tokenizeLine } from '../utils/editorTokens';
 import { linkAtCursor } from '../utils/linkAtCursor';
 import { youtubeIdFromLine } from '../utils/youtube';
 import {
@@ -294,6 +294,52 @@ class ImageWidget extends WidgetType {
   }
 }
 
+class ImageRowWidget extends WidgetType {
+  constructor(readonly items: { url: string; alt: string; href?: string }[]) {
+    super();
+  }
+  eq(other: ImageRowWidget) {
+    return JSON.stringify(other.items) === JSON.stringify(this.items);
+  }
+  get estimatedHeight() {
+    return 240;
+  }
+  toDOM(view: EditorView) {
+    const wrap = document.createElement('div');
+    wrap.className = 'cm-image-row';
+    for (const item of this.items) {
+      const img = document.createElement('img');
+      img.src = item.url;
+      img.alt = item.alt;
+      img.title = item.alt;
+      img.loading = 'lazy';
+      img.onload = () => view.requestMeasure();
+      img.onerror = () => view.requestMeasure();
+      if (item.href) {
+        const a = document.createElement('a');
+        a.href = item.href;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.appendChild(img);
+        wrap.appendChild(a);
+      } else {
+        wrap.appendChild(img);
+      }
+    }
+    wrap.addEventListener('mousedown', (e) => {
+      if ((e.target as HTMLElement).closest('a')) return;
+      e.preventDefault();
+      const pos = view.posAtDOM(wrap);
+      view.dispatch({ selection: { anchor: pos }, scrollIntoView: false });
+      view.focus();
+    });
+    return wrap;
+  }
+  ignoreEvent() {
+    return false;
+  }
+}
+
 class TaskWidget extends WidgetType {
   constructor(readonly checked: boolean) {
     super();
@@ -419,6 +465,14 @@ function buildDecorations(view: EditorView, ctx: DecorationContext): DecorationS
       if (ytId && !cursorOnLine) {
         builder.add(line.from, line.from, Decoration.line({ class: 'cm-image-line' }));
         builder.add(line.from, line.to, Decoration.replace({ widget: new YoutubeWidget(ytId) }));
+        pos = line.to + 1;
+        continue;
+      }
+
+      const imageRow = cursorOnLine ? null : imageRowLine(text);
+      if (imageRow) {
+        builder.add(line.from, line.from, Decoration.line({ class: 'cm-image-line' }));
+        builder.add(line.from, line.to, Decoration.replace({ widget: new ImageRowWidget(imageRow) }));
         pos = line.to + 1;
         continue;
       }
