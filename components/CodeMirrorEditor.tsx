@@ -330,7 +330,7 @@ class YoutubeWidget extends WidgetType {
   toDOM() {
     const wrap = document.createElement('div');
     wrap.className = 'cm-youtube-widget';
-    wrap.style.cssText = 'position:relative;aspect-ratio:16/9;max-width:640px;margin:0;line-height:0';
+    wrap.style.cssText = 'display:inline-block;vertical-align:top;position:relative;aspect-ratio:16/9;width:min(640px,100%);margin:0;line-height:0;font-size:0';
     const iframe = document.createElement('iframe');
     iframe.src = `https://www.youtube-nocookie.com/embed/${this.videoId}`;
     iframe.title = 'YouTube';

@@ -303,6 +303,7 @@ body.cm-list-dragging-body {
 }
 .cm-editor .cm-line.cm-image-line {
   line-height: 0;
+  font-size: 0;
 }
 /* CodeMirror appends a <br> after a line-ending widget; on an
    image-only line that becomes a one-line gap below the image. */
