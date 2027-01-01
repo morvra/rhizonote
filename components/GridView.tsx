@@ -1,12 +1,13 @@
 import React, { useState, useMemo, useRef, useEffect, useLayoutEffect } from 'react';
-import { Note, SortField, SortDirection } from '../types';
-import { Search, X, Clock, Calendar, ArrowDownAz, ArrowUp, ArrowDown, Globe, Bookmark } from 'lucide-react';
+import { Note, Folder, SortField, SortDirection } from '../types';
+import { Search, X, Clock, Calendar, ArrowDownAz, ArrowUp, ArrowDown, Globe, Bookmark, ChevronDown, Check, FolderOpen } from 'lucide-react';
 import { findMatchingLines, highlightSegments, noteMatches } from '../utils/searchLines';
 import { youtubeThumbnail } from '../utils/youtube';
 import { usePullToSync } from './usePullToSync';
 
 interface GridViewProps {
   notes: Note[];
+  folders?: Folder[];
   onSelectNote: (id: string, query?: string, lineIndex?: number) => void;
   showPublishFeature?: boolean;
   paneIndex?: number;
@@ -174,7 +175,7 @@ const SearchResultRow: React.FC<{
   );
 };
 
-const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFeature = false, paneIndex = 0, scrollResetSeq = 0, searchQuery, onSearchQueryChange, onPullSync }) => {
+const GridView: React.FC<GridViewProps> = ({ notes, folders = [], onSelectNote, showPublishFeature = false, paneIndex = 0, scrollResetSeq = 0, searchQuery, onSearchQueryChange, onPullSync }) => {
   // Search / sort / published filter persist across note navigation and
   // reloads (localStorage), restored on mount.
   const [savedView] = useState(() => {
@@ -209,14 +210,32 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
 
   // 公開済みのみ表示するトグル用ステート
   const [showPublishedOnly, setShowPublishedOnly] = useState(savedView.showPublishedOnly === true);
+  // Folder scope: 'all', 'root', or a folder id. Persisted like the rest.
+  const [folderScope, setFolderScope] = useState<string>(
+    typeof savedView.folderScope === 'string' ? savedView.folderScope : 'all'
+  );
+  const [openMenu, setOpenMenu] = useState<'folder' | 'sort' | null>(null);
+  useEffect(() => {
+    if (!openMenu) return;
+    const close = (e: PointerEvent) => {
+      if (!(e.target as HTMLElement).closest('[data-grid-menu]')) setOpenMenu(null);
+    };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpenMenu(null); };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [openMenu]);
 
   useEffect(() => {
     try {
-      localStorage.setItem('rhizonote_grid_view', JSON.stringify({ search: committedSearch, sortField, sortDirection, showPublishedOnly }));
+      localStorage.setItem('rhizonote_grid_view', JSON.stringify({ search: committedSearch, sortField, sortDirection, showPublishedOnly, folderScope }));
     } catch {
       // storage unavailable; view state just won't persist
     }
-  }, [committedSearch, sortField, sortDirection, showPublishedOnly]);
+  }, [committedSearch, sortField, sortDirection, showPublishedOnly, folderScope]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const { indicator: pullIndicator } = usePullToSync(scrollRef, onPullSync);
 
@@ -227,7 +246,7 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
     return () => window.removeEventListener('rhizonote-scroll-top', handleScrollTop);
   }, []);
 
-  const viewKey = JSON.stringify([committedSearch, sortField, sortDirection, showPublishedOnly]);
+  const viewKey = JSON.stringify([committedSearch, sortField, sortDirection, showPublishedOnly, folderScope]);
   const viewKeyRef = useRef(viewKey);
   viewKeyRef.current = viewKey;
 
@@ -271,9 +290,37 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
     scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
   }, [scrollResetSeq, paneIndex]);
 
+  const folderOptions = useMemo(() => {
+    const active = folders.filter(f => !f.deletedAt);
+    const byId = new Map(active.map(f => [f.id, f]));
+    const pathOf = (f: Folder): string => {
+      const parts = [f.name];
+      let cur = f;
+      while (cur.parentId && byId.has(cur.parentId)) {
+        cur = byId.get(cur.parentId)!;
+        parts.unshift(cur.name);
+      }
+      return parts.join(' / ');
+    };
+    return active
+      .map(f => ({ id: f.id, label: pathOf(f) }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+  }, [folders]);
+  const scopeLabel = folderScope === 'all' ? 'All Notes'
+    : folderScope === 'root' ? 'Root'
+    : folderOptions.find(f => f.id === folderScope)?.label ?? 'All Notes';
+  // A deleted/unknown folder scope falls back to all.
+  const effectiveScope = folderScope === 'all' || folderScope === 'root'
+    || folderOptions.some(f => f.id === folderScope) ? folderScope : 'all';
+
   const filteredNotes = useMemo(() => {
     // Active notes only
     let activeNotes = notes.filter(n => !n.deletedAt);
+    if (effectiveScope === 'root') {
+        activeNotes = activeNotes.filter(n => !n.folderId);
+    } else if (effectiveScope !== 'all') {
+        activeNotes = activeNotes.filter(n => n.folderId === effectiveScope);
+    }
     
     // Filter by Published status (機能が有効かつトグルがオンの場合)
     if (showPublishFeature && showPublishedOnly) {
@@ -298,7 +345,7 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
         
         return sortDirection === 'asc' ? result : -result;
     });
-  }, [notes, committedSearch, sortField, sortDirection, showPublishedOnly, showPublishFeature]);
+  }, [notes, committedSearch, sortField, sortDirection, showPublishedOnly, showPublishFeature, effectiveScope]);
 
   // Bookmarked notes pin to the top, in bookmark order; the rest keep the
   // chosen sort. Pinned notes do not repeat in the main grid.
@@ -317,30 +364,18 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
     />
   );
 
-  const SortButton = ({ field, icon: Icon, label }: { field: SortField, icon: any, label: string }) => (
-      <button
-          onClick={() => {
-              if (sortField === field) {
-                  setSortDirection(prev => prev === 'asc' ? 'desc' : 'asc');
-              } else {
-                  setSortField(field);
-                  setSortDirection(field === 'name' ? 'asc' : 'desc');
-              }
-          }}
-          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
-              sortField === field 
-                  ? 'bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300' 
-                  : 'text-slate-500 hover:bg-gray-100 dark:hover:bg-slate-800 dark:text-slate-400'
-          }`}
-          title={`Sort by ${label}`}
-      >
-          <Icon size={14} />
-          <span className="hidden sm:inline">{label}</span>
-          {sortField === field && (
-              sortDirection === 'asc' ? <ArrowUp size={12} /> : <ArrowDown size={12} />
-          )}
-      </button>
-  );
+  const sortOptions: { field: SortField; icon: any; label: string }[] = [
+    { field: 'updated', icon: Clock, label: 'Updated' },
+    { field: 'created', icon: Calendar, label: 'Created' },
+    { field: 'name', icon: ArrowDownAz, label: 'Name' },
+  ];
+  const currentSort = sortOptions.find(o => o.field === sortField) ?? sortOptions[0];
+  const menuItemClass = (active: boolean) =>
+    `flex items-center gap-2 w-full px-3 py-2 text-sm text-left transition-colors ${
+      active
+        ? 'text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-900/40'
+        : 'text-slate-600 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-800'
+    }`;
 
   return (
     <div className="grid-view relative flex flex-col h-full bg-gray-50 dark:bg-slate-950">
@@ -348,7 +383,31 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 max-w-7xl mx-auto">
                  {/* Title & Count */}
                  <div className="flex items-center gap-3 shrink-0">
-                    <h2 className="text-lg font-bold text-slate-800 dark:text-slate-200">All Notes</h2>
+                    <div className="relative" data-grid-menu>
+                      <button
+                        onClick={() => setOpenMenu(openMenu === 'folder' ? null : 'folder')}
+                        className="flex items-center gap-1 text-lg font-bold text-slate-800 dark:text-slate-200 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+                        title="Select folder"
+                      >
+                        {scopeLabel}
+                        <ChevronDown size={16} className={`transition-transform ${openMenu === 'folder' ? 'rotate-180' : ''}`} />
+                      </button>
+                      {openMenu === 'folder' && (
+                        <div className="absolute left-0 top-full mt-1 min-w-52 max-h-80 overflow-y-auto bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-lg shadow-lg py-1 z-20">
+                          {[{ id: 'all', label: 'All Notes' }, { id: 'root', label: 'Root' }, ...folderOptions].map(opt => (
+                            <button
+                              key={opt.id}
+                              className={menuItemClass(effectiveScope === opt.id)}
+                              onClick={() => { setFolderScope(opt.id); setOpenMenu(null); }}
+                            >
+                              <FolderOpen size={14} className="shrink-0 opacity-60" />
+                              <span className="flex-1 truncate">{opt.label}</span>
+                              {effectiveScope === opt.id && <Check size={14} className="shrink-0" />}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                     <span className="px-2 py-0.5 rounded-full bg-gray-100 dark:bg-slate-800 text-xs font-medium text-slate-500 dark:text-slate-400">
                         {filteredNotes.length}
                     </span>
@@ -399,11 +458,48 @@ const GridView: React.FC<GridViewProps> = ({ notes, onSelectNote, showPublishFea
                         </button>
                     )}
 
-                    {/* Sort Controls */}
-                    <div className="flex items-center gap-1 bg-gray-50 dark:bg-slate-950 p-1 rounded-lg border border-gray-200 dark:border-slate-800 shrink-0">
-                        <SortButton field="updated" icon={Clock} label="Updated" />
-                        <SortButton field="created" icon={Calendar} label="Created" />
-                        <SortButton field="name" icon={ArrowDownAz} label="Name" />
+                    {/* Sort dropdown */}
+                    <div className="relative shrink-0" data-grid-menu>
+                      <button
+                        onClick={() => setOpenMenu(openMenu === 'sort' ? null : 'sort')}
+                        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors"
+                        title="Sort"
+                      >
+                        <currentSort.icon size={14} />
+                        <span className="hidden sm:inline">{currentSort.label}</span>
+                        {sortDirection === 'asc' ? <ArrowUp size={12} /> : <ArrowDown size={12} />}
+                        <ChevronDown size={12} className={`transition-transform ${openMenu === 'sort' ? 'rotate-180' : ''}`} />
+                      </button>
+                      {openMenu === 'sort' && (
+                        <div className="absolute right-0 top-full mt-1 min-w-44 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 rounded-lg shadow-lg py-1 z-20">
+                          {sortOptions.map(opt => (
+                            <button
+                              key={opt.field}
+                              className={menuItemClass(sortField === opt.field)}
+                              onClick={() => {
+                                if (sortField !== opt.field) {
+                                  setSortField(opt.field);
+                                  setSortDirection(opt.field === 'name' ? 'asc' : 'desc');
+                                }
+                                setOpenMenu(null);
+                              }}
+                            >
+                              <opt.icon size={14} className="shrink-0 opacity-60" />
+                              <span className="flex-1">{opt.label}</span>
+                              {sortField === opt.field && <Check size={14} className="shrink-0" />}
+                            </button>
+                          ))}
+                          <div className="border-t border-gray-100 dark:border-slate-800 mt-1 pt-1">
+                            <button
+                              className={menuItemClass(false)}
+                              onClick={() => { setSortDirection(prev => prev === 'asc' ? 'desc' : 'asc'); setOpenMenu(null); }}
+                            >
+                              {sortDirection === 'asc' ? <ArrowDown size={14} className="shrink-0 opacity-60" /> : <ArrowUp size={14} className="shrink-0 opacity-60" />}
+                              <span className="flex-1">{sortDirection === 'asc' ? 'Descending' : 'Ascending'}</span>
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
                  </div>
             </div>

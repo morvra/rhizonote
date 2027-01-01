@@ -1953,6 +1953,7 @@ export default function App() {
           return (
               <GridView
                 notes={notes}
+                folders={folders}
                 onSelectNote={(id, query, lineIndex) => {
                     setHighlightedLine(lineIndex !== undefined ? { noteId: id, lineIndex } : null);
                     openNote(id, query);
